@@ -1,7 +1,7 @@
 name: Unified experimental DEBs
 on:
   push:
-    branches: [experimental/guitar-pro]
+    branches: [base]
     paths: ['rpi/**','packaging/**','.github/workflows/pisound-experimental.yml']
   workflow_dispatch:
 permissions:
