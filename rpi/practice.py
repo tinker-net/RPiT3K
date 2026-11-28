@@ -4,11 +4,11 @@ import subprocess, json, math, os, struct, time, threading, hashlib, pathlib, te
 def background_command(args):
     """Lower priority and exclude the engine CPU on systems with >= 4 allowed CPUs."""
     prefix=[]
-    cpus=sorted(os.sched_getaffinity(0))
+    cpus=sorted(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else []
     if len(cpus)>=4 and shutil.which("taskset") and os.getenv("RPIT3K_AUDIO_AFFINITY","1")!="0":
         prefix+=["taskset","-c",",".join(map(str,cpus[:-1]))]
-    if shutil.which("nice"):prefix+=["nice","-n","10"]
-    if shutil.which("ionice"):prefix+=["ionice","-c","2","-n","7"]
+    if os.name != 'nt' and shutil.which("nice"):prefix+=["nice","-n","10"]
+    if os.name != 'nt' and shutil.which("ionice"):prefix+=["ionice","-c","2","-n","7"]
     return prefix+args
 
 def ffmpeg():
