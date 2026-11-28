@@ -16,34 +16,34 @@ Independent, open-source NAM guitar processor for dedicated hardware, Linux and 
 
 | Priority | Build | Source | Downloads |
 | --- | --- | --- | --- |
-| 1 | Base PiSound — Pi 5 ARM64 | [rpi-ui](https://github.com/tinker-net/RPiT3K/tree/rpi-ui) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
-| 1 | Base General — ARM64 | [rpi-general](https://github.com/tinker-net/RPiT3K/tree/rpi-general) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
-| 1 | Base General — x86-64 | [rpi-general](https://github.com/tinker-net/RPiT3K/tree/rpi-general) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
-| 2 | Standalone — Windows x64 | [native-standalone](https://github.com/tinker-net/RPiT3K/tree/native-standalone) | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
-| 2 | Standalone — macOS Universal | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
-| 2 | Standalone — Linux x86-64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
-| 2 | Standalone — Linux ARM64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
+| 1 | Base PiSound — Pi 5 ARM64 | [Base reference](https://github.com/tinker-net/RPiT3K/tree/experimental/guitar-pro) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7) |
+| 1 | Base General — ARM64 | [Unified Base](https://github.com/tinker-net/RPiT3K/tree/experimental/guitar-pro) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7) |
+| 1 | Base General — x86-64 | [Unified Base](https://github.com/tinker-net/RPiT3K/tree/experimental/guitar-pro) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7) |
+| 2 | Standalone — Windows x64 | [standalone-base](https://github.com/tinker-net/RPiT3K/tree/standalone-base) | Port pending |
+| 2 | Standalone — macOS Universal | same | Port pending |
+| 2 | Standalone — Linux x86-64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/base-desktop.yml) |
+| 2 | Standalone — Linux ARM64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/base-desktop.yml) |
 | Paused | Native — DAW plugins | [native-unified](https://github.com/tinker-net/RPiT3K/tree/native-unified) | [0.3.1 CI](https://github.com/tinker-net/RPiT3K/actions/runs/46129870555) |
 
-Only these four source branches are active product references (Native is frozen); `main` is the documentation entry point. Other branches are historical or experimental, not installation recommendations. The DEB links are historical previews, not current PiSound source builds. Desktop CI is experimental; no parity claim or stable release yet.
+The latest unified Base release is `ton3k-experimental-7` from `experimental/guitar-pro`. The older `rpi-ui` and `rpi-general` branches are preserved. The new `standalone-base` branch starts from that exact release; `native-standalone` is a superseded Native-derived prototype. Desktop Linux builds are experimental; Windows/macOS Base-derived builds remain pending. Native is frozen.
 
 ## TON3K Base — PiSound (reference)
 
 A dedicated guitar rig for Raspberry Pi 5 and Blokas PiSound. Browser control, physical button gestures, optional hotspot, four presets and offline audio processing. Current PiSound source includes Practice Mode, smart NAM/IR library and offline backup. [Validation and rollback](docs/PROJECT_STATE.md). Published DEBs are older snapshots.
 
-[Installation guide](README-PISOUND.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
+[Installation guide](README-PISOUND.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7)
 
 ## TON3K Base — General Linux
 
 A hardware-independent Linux guitar processor for ARM64 and x86-64, using configurable ALSA input/output. No PiSound driver, button or hotspot dependency. Raspberry Pi 4/5 and compatible 64-bit Linux systems.
 
-[Installation guide](README-GENERAL.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
+[Installation guide](README-GENERAL.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7)
 
 ## TON3K Standalone — desktop
 
-Second development priority: a desktop application for Windows x64, macOS Universal, Linux x86-64 and Linux ARM64. PiSound defines the user interface and functional acceptance criteria. The current JUCE-based preview is experimental and does not yet implement full Base parity.
+Second development priority: a desktop application for Windows x64, macOS Universal, Linux x86-64 and Linux ARM64. PiSound defines the user interface and functional acceptance criteria. The new desktop implementation reuses the actual Base controller, UI and engine on Linux. The old JUCE/Native-derived preview is superseded. macOS and Windows require portable audio and IPC adapters.
 
-[Desktop source](https://github.com/tinker-net/RPiT3K/tree/native-standalone) · [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml)
+[Desktop source](https://github.com/tinker-net/RPiT3K/tree/standalone-base) · [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/base-desktop.yml)
 
 ## TON3K Native — paused
 
@@ -65,13 +65,13 @@ The current published packages are experimental. Install only one variant; read 
 
 | Edition | Target | Package |
 | --- | --- | --- |
-| PiSound | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k-pisound_0.1.0.preview54_arm64-cortex-a76.deb) |
-| Base General | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a76.deb) |
-| Base General | Pi 4 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a72.deb) |
-| Base General | ARM64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64.deb) |
-| Base General | AMD64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_amd64.deb) |
+| PiSound | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/ton3k-experimental-7/rpi-ton3k-pisound_0.2.0.practice7_arm64-cortex-a76.deb) |
+| Base General | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/ton3k-experimental-7/rpi-ton3k_0.2.0.practice7_arm64-cortex-a76.deb) |
+| Base General | Pi 4 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/ton3k-experimental-7/rpi-ton3k_0.2.0.practice7_arm64-cortex-a72.deb) |
+| Base General | ARM64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/ton3k-experimental-7/rpi-ton3k_0.2.0.practice7_arm64.deb) |
+| Base General | AMD64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/ton3k-experimental-7/rpi-ton3k_0.2.0.practice7_amd64.deb) |
 
-[Release notes and SHA256 sums](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
+[Release notes and SHA256 sums](https://github.com/tinker-net/RPiT3K/releases/tag/ton3k-experimental-7)
 
 ### Native plugins — historical (paused)
 
@@ -88,7 +88,7 @@ These CI artifacts require GitHub login and expire. Native release publication i
 
 - [PiSound](README-PISOUND.md)
 - [Base General](README-GENERAL.md)
-- [Desktop Standalone](https://github.com/tinker-net/RPiT3K/tree/native-standalone)
+- [Desktop Standalone](https://github.com/tinker-net/RPiT3K/tree/standalone-base)
 - [Native plugins](vst3/README.md)
 - [Debian packaging](packaging/README.md)
 - [Architecture and source map](docs/ARCHITECTURE.md)
