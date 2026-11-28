@@ -112,8 +112,8 @@ Options parse(int argc, char** argv, bool rig_only=false) {
         else if(k=="--practice-fd"){ if(rig_only)throw std::runtime_error("Invalid practice fd"); o.practice_fd=import_pipe(v,false); if(o.practice_fd<3)throw std::runtime_error("Invalid practice fd"); }
         else if(k=="--meter-fd") { o.meter_fd=import_pipe(v,true); if(o.meter_fd<3)throw std::runtime_error("Invalid meter fd"); }
         else if(k=="--rig-fd"||k=="--rig-ack-fd") { if(rig_only)throw std::runtime_error("Invalid rig fd"); auto fd=import_pipe(v,k=="--rig-ack-fd");if(fd<3)throw std::runtime_error("Invalid rig fd");(k=="--rig-fd"?o.rig_fd:o.rig_ack_fd)=fd; }
-        else if(k=="--buffer") { if(v!="64"&&v!="128"&&v!="256"&&v!="512") throw std::runtime_error("Invalid buffer"); auto b=std::stoul(v);if(rig_only){if(b!=block)throw std::runtime_error("ALSA period requires reopening");}else block=b; }
-        else if(k=="--periods") { if(v!="2"&&v!="3"&&v!="4") throw std::runtime_error("Invalid periods"); auto p=std::stoul(v);if(rig_only){if(p!=periods)throw std::runtime_error("ALSA periods require reopening");}else periods=p; }
+        else if(k=="--buffer") { if(v!="64"&&v!="128"&&v!="256"&&v!="512") throw std::runtime_error("Invalid buffer"); auto b=std::stoul(v);if(rig_only){if(b!=block)throw std::runtime_error("Audio block size requires reopening");}else block=b; }
+        else if(k=="--periods") { if(v!="2"&&v!="3"&&v!="4") throw std::runtime_error("Invalid periods"); auto p=std::stoul(v);if(rig_only){if(p!=periods)throw std::runtime_error("Audio buffering requires reopening");}else periods=p; }
         else if(k=="--model") o.model=v;
         else if(k=="--second") o.second=v;
         else if(k=="--ir") o.ir=v;
@@ -438,7 +438,7 @@ int main(int argc,char** argv) {
 #endif
         };
         restart();
-        std::cerr<<"ALSA started: 48 kHz / "<<block<<" frames / "<<periods<<" periods; Ctrl+C to stop\n";
+        std::cerr<<"Audio started: 48 kHz / "<<block<<" frames / "<<periods<<" periods; Ctrl+C to stop\n";
         while(running){
             unsigned got=0;
             bool failed=false;
@@ -512,11 +512,11 @@ int main(int argc,char** argv) {
             }
             if(failed && running){
                 ++xruns;
-                if(xruns<=5 || xruns%100==0)std::cerr<<"ALSA xrun/restart #"<<xruns<<"\n";
+                if(xruns<=5 || xruns%100==0)std::cerr<<"Audio xrun/restart #"<<xruns<<"\n";
                 restart();
             }
         }
-        std::cerr<<"ALSA xruns/restarts: "<<xruns<<"\n";
+        std::cerr<<"Audio xruns/restarts: "<<xruns<<"\n";
 #ifndef TON3K_PORTABLE_AUDIO
         snd_pcm_drop(play.get());snd_pcm_drop(cap.get());
 #endif
