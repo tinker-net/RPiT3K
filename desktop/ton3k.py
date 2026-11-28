@@ -8,8 +8,11 @@ import sys
 import threading
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+os.environ["PATH"] = str(ROOT / "bin") + os.pathsep + os.environ.get("PATH", "")
 sys.path.insert(0, str(ROOT / "rpi"))
+import server as base_server
+base_server.ROOT = ROOT
 from server import Controller, Handler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -47,8 +50,8 @@ def make_server(data, device="default", port=18765):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--device", default="default", help="ALSA duplex PCM")
-    parser.add_argument("--data", type=Path, default=Path.home()/".local/share/ton3k-standalone")
+    parser.add_argument("--device", default="default", help="ALSA PCM on Linux; inputIndex:outputIndex on Windows/macOS")
+    parser.add_argument("--data", type=Path, default=Path(os.getenv("LOCALAPPDATA", str(Path.home()/"Library/Application Support" if sys.platform=="darwin" else Path.home()/".local/share")))/"ton3k-standalone")
     parser.add_argument("--port", type=int, default=18765)
     args = parser.parse_args()
     from PyQt6.QtCore import QUrl
