@@ -955,6 +955,7 @@ function status(){
  if(state&&typeof ampArtworkKey!=="undefined")updateAmpArtwork(firstNAM());
  el("poweroff").disabled=busy||!state.poweroff_enabled;el("poweroff").title=state.poweroff_enabled?"Power options":"Power controls not enabled; see installation guide";el("calibrate").disabled=busy;
  el("cloudOpen").hidden=state.cloud_enabled===false;
+ if(!livePending&&!liveBusy&&state.presets[slot])setStompUI(state.presets[slot].nam1_enabled!==false);
  const t=state.telemetry;if(t){const count=t.xruns_total;el("xruns").textContent=Number.isInteger(count)?count:"—";el("xrunMetric").classList.toggle("xrun-ok",state.running&&count===0);el("xrunMetric").classList.toggle("xrun-warn",count>0);el("xrunDetail").textContent="Current engine: "+(t.xruns??"—")+" · Since service start: "+(count??"—")+" · audio stream interruptions";el("cpu").textContent=t.cpu===null?"—":t.cpu+"%";el("cpuMeter").value=t.cpu||0;el("temp").textContent=t.temp===null?"—":t.temp+" °C";el("latency").textContent=t.buffer_ms.toFixed(2)+" ms";colorTelemetry(t,state.running);el("latencyDetail").textContent=t.buffer+" × "+t.periods+" · period "+t.period_ms.toFixed(2)+" ms · requested buffering only; actual driver and round-trip latency are not measured";if(!settingsInitialized){el("buffer").value=t.buffer;el("periods").value=t.periods;el("reference_dbu").value=state.settings.reference_dbu??"";settingsInitialized=true;}}
  const selected=state.active||state.settings.last;if(selected&&selected!==lastActive&&!liveBusy&&!livePending){lastActive=selected;slot=selected;render(state.presets[slot]);}
  const audioOn=state.running&&state.active!==null;el("status").setAttribute("aria-label",audioOn?"Audio on — stop":"Audio off — start");el("status").classList.toggle("audio-active",!!audioOn);el("status").setAttribute("aria-pressed",String(!!audioOn));el("status").title=audioOn?"Stop audio":"Start audio with current preset";el("status").disabled=busy;
@@ -1297,9 +1298,18 @@ pollLevels();
 
 function syncStompArtwork(){el("firstUnit").classList.toggle("nam1-off",!!el("model").value&&el("nam1Toggle").getAttribute("aria-pressed")==="false");}
 function setStompUI(enabled){const b=el("nam1Toggle"),value=String(enabled),label=enabled?"ON":"OFF";if(b.getAttribute("aria-pressed")!==value)b.setAttribute("aria-pressed",value);if(b.textContent!==label)b.textContent=label;syncStompArtwork();}
-el("nam1Toggle").onclick=()=>{if(busy||!el("model").value)return;setStompUI(el("nam1Toggle").getAttribute("aria-pressed")!=="true");queueLive();};
+el("nam1Toggle").onclick=async()=>{
+ if(!state||busy||!el("model").value)return;
+ const target=slot,desired=el("nam1Toggle").getAttribute("aria-pressed")!=="true";
+ await action(async()=>{
+  if(slot!==target)return;
+  const preset=read();preset.nam1_enabled=desired;
+  state=await request("/api/edit",JSON.stringify({slot:target,preset}));
+  setStompUI(state.presets[target].nam1_enabled!==false);
+ },null);
+};
 function refreshCaptureFields(){
- el("nam1Toggle").disabled=!el("model").value;
+ el("nam1Toggle").disabled=busy||!el("model").value;
  for(const id of ["model","second","ir","ir2"]){
   const value=el(id).value,button=el(id+"Picker"),parts=value.split("/");
   const label=value?(parts.pop(),smartName(value)):"None",path=value?(parts.join(" / ")||"Library root"):"";
