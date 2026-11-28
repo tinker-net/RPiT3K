@@ -1,0 +1,45 @@
+name: Preserve legacy branch history
+on:
+  push:
+    branches: [base]
+    paths: ['.github/workflows/archive-history.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Preserve exact legacy heads under archive tags
+        run: |
+          set -euo pipefail
+          while read -r sha branch; do
+            tag="archive/2026-11-28/$branch"
+            git cat-file -e "$sha^{commit}"
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+              test "$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)" = "$sha"
+            else
+              git push origin "$sha:refs/tags/$tag"
+            fi
+            test "$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)" = "$sha"
+          done <<'REFS'
+          3824a6c73ee7206cc6327b2a6969172b16bfa894 deb-packaging
+          9204edb435b88868034b2e00cebda2165c1b4550 development
+          d95599e4ab573caa769145bd9b5e043b376d2a78 embedded-a76
+          a5d276cad6763a982dc00f5ee6de0772709c0b15 experimental/guitar-pro
+          db73ecaabb5098216929c5b0722eb4c0130b9d1c fallback/pre-practice
+          45de75bf79c4037e631f62da7d9124d6a2b2c5e3 linux-native
+          b694e39ea6e0b792b3d73c28ac8d3cee1cfe6775 live-rig
+          71ebda0b161fb1eb5b2cdebbfa719f7a4d4741ef main
+          b28f9b6319878ab0b221fad4d0e647484f3e065d native-preview-0.1.0
+          588a1f74efa83a33f44929b8bebf744b583bf79f native-standalone
+          a0c34dd9431049d5af285fa6580baf55134765aa native-unified
+          2e976fd1ae91e1a08a03993fd990145e93c5e21a rpi-general
+          096ba12408654bd7d01335018f12326dd2bbc685 rpi-native
+          db73ecaabb5098216929c5b0722eb4c0130b9d1c rpi-ui
+          2bb2227dc5153f7ef98e7b067eda90e1db8ee735 standalone-base
+          e4bd8c21bee5d12354694635ff9a18b8977e6143 vst3
+          REFS
