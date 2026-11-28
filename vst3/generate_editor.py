@@ -126,4 +126,24 @@ html[data-skin=tone3000] header .header-actions .toolbar-group>button[id]{displa
     src=src.replace('panel.style.setProperty("--face-left",left+"px");','const lx=Math.round(left)+"px";if(panel.style.getPropertyValue("--face-left")!==lx)panel.style.setProperty("--face-left",lx);')
     src=src.replace('panel.style.setProperty("--face-width",width+"px");','const wx=Math.round(width)+"px";if(panel.style.getPropertyValue("--face-width")!==wx)panel.style.setProperty("--face-width",wx);')
     src=src.replace('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>','<path d="M10 2h4l.8 3 2 .9 2.7-1.5 2 3.5-2 2.3v2.6l2 2.3-2 3.5-2.7-1.5-2 .9-.8 3h-4l-.8-3-2-.9-2.7 1.5-2-3.5 2-2.3v-2.6l-2-2.3 2-3.5 2.7 1.5 2-.9z"/><circle cx="12" cy="12" r="3"/>')
+if "--standalone" in sys.argv[3:]:
+    # The pedal is a separate control, never part of ordinary knob edits.
+    src=src.replace('if(livePending)livePending.preset.nam1_enabled=desired;setStompUI(desired);','setStompUI(desired);')
+    src=src.replace('function setStompUI(enabled){enabled=!!el("model").value&&enabled;const b=el("nam1Toggle");','function setStompUI(enabled){const b=el("nam1Toggle");if(b.dataset.pending==="1")return;enabled=!!el("model").value&&enabled;')
+    src=src.replace('if(button.dataset.pending==="1")return;button.dataset.pending="1";','if(button.dataset.pending==="1")return;setStompUI(desired);button.dataset.pending="1";')
+    src=src.replace('state.presets[slot].nam1_enabled=result.enabled;setStompUI(result.enabled);','state.presets[slot].nam1_enabled=result.enabled;delete button.dataset.pending;setStompUI(result.enabled);')
+    src=src.replace('catch(e){setStompUI(!desired);notify(e.message,"error");}','catch(e){delete button.dataset.pending;setStompUI(!desired);notify(e.message,"error");}')
+    src=src.replace('catch(e){notify(e.message,"error");}\n finally{delete button.dataset.pending;}','catch(e){delete button.dataset.pending;setStompUI(!desired);notify(e.message,"error");}\n finally{delete button.dataset.pending;}')
+    # Actual toolbar order, not a CSS approximation. Keep effects together.
+    src=src.replace('</script></body></html>', '''(()=>{
+ const g=document.querySelector(".device-group");
+ for(const id of ["practiceOpen","metroOpen","status","calibrate","settingsOpen"])g.append(el(id));
+ const b=el("settingsOpen");b.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.2 2.1-2.5 2.5-2.1-1.2-.1.1-1.5.6-.6 2.3h-3.6l-.6-2.3-1.5-.6-.1-.1-2.1 1.2-2.5-2.5 1.2-2.1.1-.1-.6-1.5-2.3-.6v-3.6l2.3-.6.6-1.5-.1-.1-1.2-2.1 2.5-2.5 2.1 1.2.1-.1 1.5-.6.6-2.3h3.6l.6 2.3 1.5.6.1.1 2.1-1.2 2.5 2.5-1.2 2.1-.1.1.6 1.5 2.3.6v3.6l-2.3.6z"/></svg>';
+})();
+</script></body></html>''')
+    src=src.replace('</head>','''<style>
+html[data-skin=tone3000] header .header-actions .toolbar-group>button#tuner{display:none!important}
+html[data-skin=tone3000] header .header-actions .toolbar-group>button#status{display:grid!important;place-items:center;flex:0 0 var(--tool-size);width:var(--tool-size);min-width:var(--tool-size);max-width:var(--tool-size)}
+html[data-skin=tone3000] header .header-actions .toolbar-group>button[id]{display:grid;place-items:center}
+</style></head>''')
 Path(sys.argv[2]).write_text(src)
