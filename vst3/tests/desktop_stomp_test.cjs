@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+let enabled=true, fail=false;
+const calls=[];
+const button={dataset:{},textContent:'ON',getAttribute(){return String(enabled)},setAttribute(k,v){enabled=v==='true'}};
+const model={value:'pedal.nam'};
+const state={presets:{'1':{nam1_enabled:true}}};
+const ctx={el:id=>id==='model'?model:button,state,slot:'1',syncStompArtwork(){},notify(){},request:async(path,body)=>{
+ assert.equal(path,'/api/stomp');
+ const value=JSON.parse(body).enabled;
+ calls.push(value);
+ if(fail)throw Error('test failure');
+ return {enabled:value};
+}};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),ctx);
+(async()=>{
+ await button.onclick();
+ assert.equal(enabled,false);
+ assert.equal(state.presets['1'].nam1_enabled,false);
+ await button.onclick();
+ assert.equal(enabled,true);
+ assert.equal(state.presets['1'].nam1_enabled,true);
+ fail=true;
+ await button.onclick();
+ assert.equal(enabled,true);
+ assert.equal(button.dataset.pending,undefined);
+ assert.deepEqual(calls,[false,true,false]);
+ model.value='';
+ vm.runInContext('setStompUI(true)',ctx);
+ assert.equal(enabled,false);
+ console.log('Generated desktop stomp UI regression passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
