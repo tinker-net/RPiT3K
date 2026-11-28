@@ -1,0 +1,23 @@
+name: Publish verified Windows preview
+on:
+  push:
+    branches: [standalone]
+    paths: ['.github/workflows/publish-windows-base.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -euo pipefail
+          gh run download 46172435558 --name TON3K-Base-Windows-x64 --dir dist
+          test -s dist/TON3K-Standalone-Windows-x64.zip
+          cd dist
+          sha256sum TON3K-Standalone-Windows-x64.zip > SHA256SUMS
+          gh release create standalone-base-windows-preview-1 --target eafdfa6ac950bc6c60654e2229970b151af7807d --prerelease --title "TON3K Standalone — Windows Base preview 1" --notes "Base-derived Windows x64 preview. Successful CI build and offline engine verification; real device and UI validation pending. macOS not included." TON3K-Standalone-Windows-x64.zip SHA256SUMS
