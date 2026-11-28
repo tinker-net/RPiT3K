@@ -1,14 +1,14 @@
-# TON3K Standalone — Base-derived
+# TON3K Standalone
 
-This branch starts from the actual unified Base release `ton3k-experimental-7` (a5d276c), not Native. The Linux desktop package reuses the original Base engine, controller, HTML, practice decoder, score assets, library and backup services. No second frontend or plugin DSP chain is used.
+Base-derived desktop app, not Native. PiSound is the functional reference; the original HTML, controller behavior and production DSP chain are retained with desktop audio/IPC adaptations.
 
-## Linux (AMD64 / ARM64)
-Debian 13 desktop package, independent of the headless service. Install the matching `ton3k-desktop_*.deb` with apt and launch TON3K from the applications menu or run `ton3k-desktop --device default`. For another ALSA duplex device use `--device hw:CARD=...,DEV=0`. Data defaults to ~/.local/share/ton3k-standalone. The browser window is embedded, with authenticated loopback HTTP only; no external browser is required. Audio starts OFF. ADC calibration starts unknown rather than inheriting the PiSound estimate.
+## Current public previews
 
-PiSound hardware button, hotspot and system power operations are intentionally unavailable. System DEB updater is replaced by package manager updates. The original Base UI is served byte-for-byte. Browser compatibility and real audio acceptance are still pending; the CI tests do not establish full runtime parity.
+- [Windows x64 ZIP and macOS Intel/Apple Silicon DMG](https://github.com/tinker-net/RPiT3K/releases/tag/standalone-portable-preview-4)
+- [Linux ARM64 and x86-64 DEBs](https://github.com/tinker-net/RPiT3K/releases/tag/desktop-base-preview-17)
 
-## Windows and macOS
-The same frontend and controller are the required baseline. The Base engine currently uses ALSA and POSIX file descriptors; the controller uses pass_fds, nonblocking pipes and Linux-specific scheduling. These must be abstracted with a portable audio/IPC backend (CoreAudio on macOS, ASIO/WASAPI on Windows) before those applications can be released as Base-equivalent. Do not promote the previous Native-derived preview as the new Standalone.
+All built from 19bc8ef; CI and offline engine verification passed. Physical audio, browser behavior, device selection and full feature acceptance remain pending. macOS is ad-hoc signed, not notarized. Windows ZIP must be extracted before running TON3K.exe. Linux uses Debian 13 desktop dependencies; launch TON3K from applications menu or ton3k-desktop --device default.
 
-## Acceptance
-Test every Base API/feature, including library import/move/rename, presets, tuner, Hi-Z, practice transport and score rendering, backup round trip, TONE3000 and audio device handling. Check desktop rendering and file dialogs; verify audio starts off and closes cleanly. Do not change the operational PiSound branch to satisfy desktop constraints.
+Desktop uses Core currently; Base ARM64 A76 (PiSound and General) uses automatic Embedded/Core. No Blokas provisioning in Standalone. Linux uses ALSA; macOS/Windows use PortAudio with platform pipe adapters. Guitar Pro assets and FFmpeg are packaged. Audio starts OFF. Desktop power and DEB updater operations are intentionally unavailable. Native is frozen.
+
+See [current download index](https://github.com/tinker-net/RPiT3K/blob/base/README.md).
