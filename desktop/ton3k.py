@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Desktop shell for the unmodified TON3K Base controller and web application."""
 import argparse
+import base64
+import logging
+from logging.handlers import RotatingFileHandler
+import urllib.request
+import urllib.error
+import json
 import os
 from pathlib import Path
 import secrets
@@ -16,7 +22,26 @@ base_server.ROOT = ROOT
 from server import Controller, Handler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
+def setup_logging(data):
+    data.mkdir(parents=True, exist_ok=True)
+    path = data / "desktop.log"
+    handler = RotatingFileHandler(path, maxBytes=2_000_000, backupCount=2, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+    # Windowed PyInstaller on Windows has no stderr by default.
+    if sys.stderr is None or sys.stdout is None:
+        stream = open(data / "desktop-console.log", "a", encoding="utf-8", buffering=1)
+        if sys.stderr is None: sys.stderr = stream
+        if sys.stdout is None: sys.stdout = stream
+    return path
+
+class DesktopHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        logging.exception("HTTP request failed from %s", client_address)
+
 class DesktopHandler(Handler):
+    def log_message(self, fmt, *args):
+        logging.info("HTTP %s - %s", self.client_address[0], fmt % args)
+
     def handle_get(self):
         path = urlsplit(self.path).path
         if path in ('/api/update/check', '/api/update/status'):
@@ -39,7 +64,7 @@ def make_server(data, device="default", port=18765):
     controller = Controller(args)
     if not controller.settingsfile.exists():
         controller.settings.update(reference_dbu=None, buffer=256, periods=3)
-    server = ThreadingHTTPServer(("127.0.0.1", port), DesktopHandler)
+    server = DesktopHTTPServer(("127.0.0.1", port), DesktopHandler)
     server.controller = controller
     server.maintenance_condition = threading.Lock()
     server.maintenance = False
@@ -48,13 +73,37 @@ def make_server(data, device="default", port=18765):
     server.password = secrets.token_urlsafe(32)
     return server
 
+def check_server(server):
+    origin = f"http://127.0.0.1:{server.server_port}"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    auth = "Basic " + base64.b64encode(f"{server.username}:{server.password}".encode()).decode()
+    try:
+        opener.open(origin + "/", timeout=10)
+    except urllib.error.HTTPError as e:
+        if e.code != 401: raise
+        e.close()
+    else:
+        raise RuntimeError("Local server accepted an unauthenticated request")
+    def get(path):
+        req = urllib.request.Request(origin + path, headers={"Authorization": auth})
+        with opener.open(req, timeout=10) as response:
+            return response.read()
+    if get("/") != (ROOT / "rpi/web.html").read_bytes():
+        raise RuntimeError("Local UI content mismatch")
+    status = json.loads(get("/api/status"))
+    if status.get("running") is not False:
+        raise RuntimeError("Audio must start disabled")
+    logging.info("Local HTTP and startup status verified")
+    return origin
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="default", help="ALSA PCM on Linux; inputIndex:outputIndex on Windows/macOS")
     parser.add_argument("--data", type=Path, default=Path(os.getenv("LOCALAPPDATA", str(Path.home()/"Library/Application Support" if sys.platform=="darwin" else Path.home()/".local/share")))/"ton3k-standalone")
-    parser.add_argument("--port", type=int, default=18765)
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--smoke-test", action="store_true")
     args = parser.parse_args()
-    from PyQt6.QtCore import QUrl
+    from PyQt6.QtCore import QUrl, QTimer
     from PyQt6.QtGui import QDesktopServices
     from PyQt6.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox
     from PyQt6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage, QWebEngineSettings
@@ -62,12 +111,25 @@ def main():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("TON3K")
     args.data = args.data.expanduser().resolve()
+    log_path = setup_logging(args.data)
     try:
         server = make_server(args.data, args.device, args.port)
-    except (OSError, RuntimeError, ValueError) as e:
-        QMessageBox.critical(None, "TON3K", str(e))
+    except Exception as e:
+        logging.exception("Server initialization failed")
+        if not args.smoke_test: QMessageBox.critical(None, "TON3K", f"{e}\nLog: {log_path}")
         return 1
-    origin = QUrl(f"http://127.0.0.1:{server.server_port}/")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        origin = QUrl(check_server(server) + "/")
+    except Exception as e:
+        logging.exception("Local server readiness failed")
+        server.shutdown()
+        server.server_close()
+        with server.controller.lock:
+            server.controller.stop()
+        if not args.smoke_test: QMessageBox.critical(None, "TON3K", f"{e}\nLog: {log_path}")
+        return 1
     def local(url):
         return (url.scheme() == "http" and url.host() == "127.0.0.1"
                 and url.port() == server.server_port)
@@ -84,8 +146,6 @@ def main():
             popups.append(popup)
             return popup
 
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
     window = QMainWindow()
     window.setWindowTitle("TON3K")
     window.resize(1280, 820)
@@ -114,6 +174,19 @@ def main():
     view = QWebEngineView(window)
     view.setPage(page)
     window.setCentralWidget(view)
+    def loaded(ok):
+        if not ok:
+            logging.error("WebEngine failed to load local UI")
+            if args.smoke_test:
+                app.exit(1)
+            else:
+                QMessageBox.critical(window, "TON3K", f"Local UI failed to load.\nLog: {log_path}")
+            return
+        if args.smoke_test:
+            page.runJavaScript("document.body && document.body.innerText.length > 0 && location.hostname === '127.0.0.1'", lambda result: app.exit(0 if result else 1))
+    view.loadFinished.connect(loaded)
+    if args.smoke_test:
+        QTimer.singleShot(30000, lambda: app.exit(1))
     view.load(origin)
     window.show()
     try:
