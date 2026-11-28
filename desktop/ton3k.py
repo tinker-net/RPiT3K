@@ -11,6 +11,23 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "rpi"))
 from server import Controller, Handler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+class DesktopHandler(Handler):
+    def handle_get(self):
+        path = urlsplit(self.path).path
+        if path in ('/api/update/check', '/api/update/status'):
+            if self.authorized():
+                self.send(200, dict(available=False, phase='idle', message='Install desktop updates using your package manager or a new desktop release.'))
+            return
+        super().handle_get()
+
+    def handle_post(self):
+        if urlsplit(self.path).path in ('/api/update/install', '/api/poweroff', '/api/reboot'):
+            if self.authorized():
+                self.send(403, dict(error='System service operations are not available in the desktop application.'))
+            return
+        super().handle_post()
 
 def make_server(data, device="default", port=18765):
     # System power and package updates are not desktop privileges.
@@ -19,7 +36,7 @@ def make_server(data, device="default", port=18765):
     controller = Controller(args)
     if not controller.settingsfile.exists():
         controller.settings.update(reference_dbu=None, buffer=256, periods=3)
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), DesktopHandler)
     server.controller = controller
     server.maintenance_condition = threading.Lock()
     server.maintenance = False
@@ -70,8 +87,8 @@ def main():
     window.setWindowTitle("TON3K")
     window.resize(1280, 820)
     profile = QWebEngineProfile("TON3K", window)
-    profile.setPersistentStoragePath(str(args.data / "desktop-browser"))
-    profile.setCachePath(str(args.data / "desktop-cache"))
+    profile.setPersistentStoragePath(str(args.data.with_name(args.data.name + "-browser")))
+    profile.setCachePath(str(args.data.with_name(args.data.name + "-cache")))
     popups = []
     page = Page(profile, window)
     def authenticate(url, auth):
