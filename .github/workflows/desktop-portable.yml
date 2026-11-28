@@ -1,0 +1,81 @@
+name: Standalone Windows and macOS from Base
+on:
+  push:
+    branches: [standalone]
+    paths: ['.github/workflows/desktop-portable.yml','desktop/**','rpi/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, name: Windows-x64}
+          - {os: macos-15-intel, name: macOS-x86_64}
+          - {os: macos-15, name: macOS-arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch pinned NAM
+        shell: bash
+        run: |
+          git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git
+          git -C NeuralAmpModelerCore checkout d3189ed482ded880c128bf312941266c4fa5ceec
+          git -C NeuralAmpModelerCore submodule update --init --recursive
+      - name: Build Base engine
+        shell: bash
+        run: |
+          cmake -S rpi -B build-rpi -DRPIT3K_EMBEDDED=OFF -DTON3K_PORTABLE_AUDIO=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-rpi --config Release --target rpit3k --parallel 2
+          if [[ "${{ runner.os }}" == Windows ]]; then
+            cp build-rpi/Release/rpit3k.exe build-rpi/
+            cp build-rpi/Release/*.dll build-rpi/
+            build-rpi/rpit3k.exe --bypass --verify
+          else
+            build-rpi/rpit3k --bypass --verify
+          fi
+      - name: Install desktop and score dependencies
+        shell: bash
+        run: |
+          python -m pip install PyQt6 PyQt6-WebEngine pyinstaller
+          bash rpi/install-score-reader.sh
+      - name: Install FFmpeg Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install ffmpeg -y --no-progress
+      - name: Install FFmpeg macOS
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: Package
+        shell: bash
+        run: python desktop/package-portable.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TON3K-Base-${{ matrix.name }}
+          path: packages/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: TON3K-Base-*
+          merge-multiple: true
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          gh release create "standalone-portable-preview-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "TON3K Base portable preview ${GITHUB_RUN_NUMBER}" --notes "Base-derived desktop builds. Offline engine verification; physical audio and full UI acceptance still pending. Separate Intel and Apple Silicon macOS installers; ad hoc signed, not notarized." *
