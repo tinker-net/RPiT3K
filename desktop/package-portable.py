@@ -1,5 +1,5 @@
 """Build desktop distributions with the actual Base web assets and executable."""
-import json, os, pathlib, shutil, subprocess, sys
+import json, os, pathlib, shutil, subprocess, sys, tempfile
 P=pathlib.Path
 root=P(__file__).resolve().parent.parent
 os.chdir(root)
@@ -42,8 +42,21 @@ for folder in ("rpi","build-rpi","bin"):
 args+=[str(root/"desktop/ton3k.py")]
 if mac:args[args.index("--name"):args.index("--name")]=["--osx-bundle-identifier","net.tinker.ton3k"]
 subprocess.check_call(args)
+# Test the frozen GUI, not merely the engine or Python source.
+def smoke_test(executable):
+    with tempfile.TemporaryDirectory(prefix="ton3k-smoke-") as td:
+        data=P(td)/"data"
+        try:
+            subprocess.run([str(executable), "--smoke-test", "--data", str(data)],
+                           check=True, timeout=90)
+        finally:
+            for log in ("desktop.log", "desktop-console.log"):
+                p=data/log
+                if p.exists(): print(p.read_text(encoding="utf-8", errors="replace"), flush=True)
+
 out=root/"packages";out.mkdir(exist_ok=True)
 if windows:
+    smoke_test(root/"dist/TON3K/TON3K.exe")
     shutil.make_archive(str(out/"TON3K-Standalone-Windows-x64"),"zip",root/"dist","TON3K")
 elif mac:
     app=root/"dist/TON3K.app"
@@ -53,5 +66,6 @@ elif mac:
     info["NSMicrophoneUsageDescription"]="TON3K processes your guitar input."
     plist.write_bytes(plistlib.dumps(info))
     subprocess.check_call(["codesign","--force","--deep","--sign","-",str(app)])
+    smoke_test(app/"Contents/MacOS/TON3K")
     subprocess.check_call(["hdiutil","create","-volname","TON3K","-srcfolder",str(app),"-ov","-format","UDZO",str(out/("TON3K-Standalone-macOS-"+arch+".dmg"))])
 else:raise RuntimeError("Unsupported platform")
