@@ -1,6 +1,6 @@
 # RPi-Ton3K — Blokas Pisound user guide
 
-See [overview](README.md), [technical guide](rpi/README.md) and [validation](docs/DAISYSP_VALIDATION.md). 64-bit Raspberry Pi OS Lite with compatible Pisound; Pi 5 developer-tested, Pi 4/CM4/400 candidate, older Pi experimental. 32-bit and Pisound Micro not supported by this installer.
+See [overview](README.md), [technical guide](rpi/README.md) and [validation](docs/DAISYSP_VALIDATION.md). 64-bit Raspberry Pi OS Lite with compatible Pisound; Pi 5 / Compute Module 5 only. 32-bit and Pisound Micro not supported by this installer.
 
 ## Install
 
@@ -18,7 +18,7 @@ bash rpi/install-pisound.sh --install-blokas
 bash rpi/install-pisound.sh
 ```
 
-The optional Blokas step downloads the vendor's current unpinned installer and exits; reboot before running normal installation. Confirm aplay -l and arecord -l show Pisound. Pi 5 initial 64×3, Pi 4 128×3, older Pi 256×3. Fixed left capture/dual mono playback.
+The optional Blokas step downloads the vendor's current unpinned installer and exits; reboot before running normal installation. Confirm aplay -l and arecord -l show Pisound. Initial 64×3. Fixed left capture/dual mono playback.
 
 Installer installs dependencies, pins NAM Core, compiles, runs CTest and offline verification, installs/enables rpit3k.service. Existing settings/data preserved; initial buffer/routing flags do not overwrite existing settings. New readiness check verifies controller available **with audio stopped**, not ALSA streaming. Fresh installer not yet independently tested. --jobs 1 reduces build memory use. For updates stop service first.
 
@@ -58,14 +58,14 @@ Optional autonomous Pisound controls: `bash rpi/install-button.sh` (or `--button
 
 ### Debian edition
 
-The experimental `rpi-ton3k-pisound` ARM64 package shares its source with the General edition, but adds dedicated PiSound provisioning. It uses fixed Pisound routing, 48 kHz, 64 × 3 on Pi 5, audio OFF at startup, and installs the six button gestures, fallback hotspot and power controls. The package requires the official Blokas APT repository and its `pisound` dependency; the kernel/overlay must support the board and may require a reboot. LAN access and cloud integration are enabled in the dedicated package profile; use only a trusted network. A new hotspot gets a unique local password; no maintainer credentials, models or presets are shipped. See [Debian packaging guide](https://github.com/tinker-net/RPiT3K/blob/deb-packaging/packaging/README.md) for installation and migration. The packaged deployment is not yet validated on physical hardware. The dedicated profile targets Pi 5 / Cortex-A76 only; Pi 4 is not excluded by PiSound hardware compatibility, but its realtime performance and dedicated integration are unvalidated. Pi 4 users may try General with officially installed PiSound and configurable ALSA. Install Raspberry Pi OS Lite 64-bit, official Blokas software, then TON3K DEB, reboot if required and restore a backup.
+The experimental `rpi-ton3k-pisound` ARM64 package shares its source with the General edition, but adds dedicated PiSound provisioning. It uses fixed Pisound routing, 48 kHz, 64 × 3 on Pi 5, audio OFF at startup, and installs the six button gestures, fallback hotspot and power controls. The package requires the official Blokas APT repository and its `pisound` dependency; the kernel/overlay must support the board and may require a reboot. LAN access and cloud integration are enabled in the dedicated package profile; use only a trusted network. A new hotspot gets a unique local password; no maintainer credentials, models or presets are shipped. See [Debian packaging guide](https://github.com/tinker-net/RPiT3K/blob/base/packaging/README.md) for installation and migration. The packaged deployment is not yet validated on physical hardware. The dedicated profile targets Pi 5 / Cortex-A76 only. Install Raspberry Pi OS Lite 64-bit, official Blokas software, then TON3K DEB, reboot if required and restore a backup.
 
 ## Update and troubleshoot
 
 ```sh
 cd ~/RPiT3K
 sudo systemctl stop rpit3k
-git pull --ff-only origin rpi-ui
+git pull --ff-only origin base
 cmake --build build-rpi -j2
 ctest --test-dir build-rpi --output-on-failure
 ./build-rpi/rpit3k --bypass --verify
@@ -82,7 +82,7 @@ The physical mappings remain unchanged. The local helper requests compact respon
 
 Update an existing source install without changing its network/service configuration:
 
-    git pull --ff-only origin rpi-ui
+    git pull --ff-only origin base
     sudo install -m 755 rpi/pisound-button.sh /usr/local/bin/rpit3k-button
     sudo systemctl restart rpit3k.service pisound-btn.service
 
