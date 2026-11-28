@@ -75,8 +75,7 @@ if "--standalone" in sys.argv[3:]:
   const result=await request("/api/stomp",JSON.stringify({enabled:desired}));
   state.presets[slot].nam1_enabled=result.enabled;setStompUI(result.enabled);
  }
- catch(e){notify(e.message,"error");}
- finally{delete button.dataset.pending;}
+ catch(e){notify(e.message,"error");}\n finally{delete button.dataset.pending;}
 };''',src,count=1,flags=re.S)
     if n!=1:raise RuntimeError("Stomp adapter anchor changed")
     src=src.replace('</head>','<style>header .metrics,.toolbar-power,.hiz-panel{display:none!important}select:not([hidden]){color-scheme:dark;line-height:normal;padding-block:3px;min-height:30px}select option{background:#202022;color:#eee}*{scrollbar-width:thin;scrollbar-color:#515156 #18181a}</style></head>')
@@ -102,4 +101,29 @@ if "--standalone" in sys.argv[3:]:
  catch(e){notify(e.message,"error");}
 });''')
     src=src.replace('el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");el("settingsDialog").showModal();}};','el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");}};')
+if "--standalone" in sys.argv[3:]:
+    # Desktop viewport: scroll only inside panels, never the root document.
+    src=src.replace('</head>', '''<style>
+html,html body,html[data-skin=tone3000] body{height:100%;max-height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+html[data-skin=tone3000] body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box}
+html[data-skin=tone3000] body:has(>details.panel:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto auto}
+html[data-skin=tone3000] .layout{height:100%;min-height:0;overflow:hidden}
+html[data-skin=tone3000] .layout>.panel{min-height:0;max-height:100%;overscroll-behavior:contain}
+html[data-skin=tone3000] .rig .rig-scroll,#fileTree,#practiceView,#scoreHost{overflow-y:auto;overscroll-behavior:contain}
+html[data-skin=tone3000] header .metrics{display:none!important}
+html[data-skin=tone3000] header{grid-template-columns:auto auto auto minmax(0,1fr) auto}
+html[data-skin=tone3000] header .header-actions{grid-column:auto;grid-row:auto;flex-wrap:nowrap}
+html[data-skin=tone3000] header .header-actions .toolbar-group>button#status{width:var(--tool-size);min-width:var(--tool-size);max-width:var(--tool-size);flex:0 0 var(--tool-size)}
+html[data-skin=tone3000] header .header-actions .toolbar-group>button[id]{display:grid!important;place-items:center}
+#nam1Toggle:disabled{opacity:.4}
+</style></head>''')
+    src=src.replace('function setStompUI(enabled){const b=el("nam1Toggle");','function setStompUI(enabled){enabled=!!el("model").value&&enabled;const b=el("nam1Toggle");')
+    src=src.replace('el("nam1Toggle").disabled=!el("model").value;','el("nam1Toggle").disabled=!el("model").value;if(!el("model").value)setStompUI(false);')
+    src=src.replace('if(livePending)livePending.preset.nam1_enabled=desired;','if(livePending)livePending.preset.nam1_enabled=desired;setStompUI(desired);')
+    src=src.replace('finally{delete button.dataset.pending;}','finally{delete button.dataset.pending;}')
+    src=src.replace('catch(e){notify(e.message,"error");}\n finally{delete button.dataset.pending;}','catch(e){setStompUI(!desired);notify(e.message,"error");}\n finally{delete button.dataset.pending;}')
+    src=src.replace('const focus=document.activeElement;if(s.presets[slot]', 'const focus=document.activeElement;if(el("nam1Toggle").dataset.pending==="1")return;if(s.presets[slot]')
+    src=src.replace('panel.style.setProperty("--face-left",left+"px");','const lx=Math.round(left)+"px";if(panel.style.getPropertyValue("--face-left")!==lx)panel.style.setProperty("--face-left",lx);')
+    src=src.replace('panel.style.setProperty("--face-width",width+"px");','const wx=Math.round(width)+"px";if(panel.style.getPropertyValue("--face-width")!==wx)panel.style.setProperty("--face-width",wx);')
+    src=src.replace('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>','<path d="M10 2h4l.8 3 2 .9 2.7-1.5 2 3.5-2 2.3v2.6l2 2.3-2 3.5-2.7-1.5-2 .9-.8 3h-4l-.8-3-2-.9-2.7 1.5-2-3.5 2-2.3v-2.6l-2-2.3 2-3.5 2.7 1.5 2-.9z"/><circle cx="12" cy="12" r="3"/>')
 Path(sys.argv[2]).write_text(src)
