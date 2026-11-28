@@ -10,7 +10,11 @@ file(GLOB NAM_SOURCES "${NAM_ROOT}/NAM/*.cpp" "${NAM_ROOT}/NAM/*.c" "${NAM_ROOT}
 if(NOT EXISTS "${NAM_ROOT}/NAM/get_dsp.h")
   message(FATAL_ERROR "Checkout pinned NAM Core first")
 endif()
-add_library(ton3k_engine STATIC Engine.cpp ${NAM_SOURCES})
+set(D "${CMAKE_CURRENT_SOURCE_DIR}/../rpi/vendor/daisysp")
+add_library(ton3k_engine STATIC Engine.cpp ${NAM_SOURCES}
+ "${D}/mit/Effects/chorus.cpp" "${D}/lgpl/Source/Dynamics/compressor.cpp" "${D}/lgpl/Source/Effects/reverbsc.cpp")
+target_include_directories(ton3k_engine PUBLIC "${D}/mit" "${D}/mit/Utility" "${D}/lgpl/Source/Dynamics" "${D}/lgpl/Source/Effects")
+
 target_include_directories(ton3k_engine PUBLIC "${NAM_ROOT}" "${NAM_ROOT}/Dependencies/eigen" "${NAM_ROOT}/Dependencies/nlohmann")
 target_compile_definitions(ton3k_engine PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST NOMINMAX _USE_MATH_DEFINES JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_ASIO=$<BOOL:${WIN32}> JUCE_WASAPI=$<BOOL:${WIN32}>)
 target_link_libraries(ton3k_engine PUBLIC juce::juce_audio_utils juce::juce_dsp)

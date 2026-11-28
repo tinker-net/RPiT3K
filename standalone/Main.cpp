@@ -1,5 +1,5 @@
 #include "Engine.h"
-#include <nlohmann/json.hpp>
+#include "json.hpp"
 #include <future>
 #include <optional>
 #include <vector>
@@ -189,7 +189,7 @@ public:
         linear(blend,blendLabel,"IR blend",0,1,.01,.5,surface);blend.onValueChange=[this]{engine.controls.blend=float(blend.getValue());};
         stomp.onClick=[this]{if(desired.files[0]!=juce::File{}){engine.controls.pedal=!engine.controls.pedal.load();stomp.setToggleState(engine.controls.pedal,juce::dontSendNotification);}};
         ampBypass.onClick=[this]{engine.controls.amp=!engine.controls.amp.load();};cabBypass.onClick=[this]{engine.controls.cab=!engine.controls.cab.load();};
-        settings.onClick=[this]{showSettings();};audio.onClick=[this]{if(engine.enabled){engine.enabled=false;return;}if(std::abs(engine.deviceRate.load()-rate)>.1){message("Select 48 kHz in Audio settings");showSettings();return;}engine.enabled=true;};tuner.onClick=[this]{engine.tuning=!engine.tuning.load();};
+        settings.onClick=[this]{showSettings();};audio.onClick=[this]{if(engine.enabled){engine.enabled=false;return;}if(engine.deviceRate.load()<=0){message("Select an audio device");showSettings();return;}engine.enabled=true;};tuner.onClick=[this]{engine.tuning=!engine.tuning.load();};
         calibration.onClick=[this]{showCalibration();};metro.onClick=[this]{engine.metro=!engine.metro.load();};practice.onClick=[this]{practiceVisible=!practiceVisible;practice.setToggleState(practiceVisible,juce::dontSendNotification);practicePanel.setVisible(practiceVisible);repaint();};
         root.onClick=[this]{auto safe=juce::Component::SafePointer<Desktop>(this);chooser=std::make_unique<juce::FileChooser>("Browse local folders",selectedFolder);chooser->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectDirectories,[safe](const juce::FileChooser& c){if(safe&&c.getResult().isDirectory()){safe->selectedFolder=c.getResult();safe->directory.setDirectory(safe->selectedFolder,true,true);}});};
         surface.addChildComponent(practicePanel);for(auto* b:{&openTrack,&play,&stop,&loop,&setA,&setB})button(*b,practicePanel);

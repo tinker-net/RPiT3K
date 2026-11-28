@@ -3,6 +3,10 @@
 #include <juce_dsp/juce_dsp.h>
 #include "NAM/get_dsp.h"
 #include "NAM/slimmable.h"
+#include "dsp/Effects.h"
+#include "dsp/Equalizer.h"
+#include "dsp/Gate.h"
+#include "dsp/Tuner.h"
 #include <atomic>
 #include <array>
 #include <memory>
@@ -19,6 +23,7 @@ struct Controls {
     std::atomic<float> input{1}, output{.25f}, bass{0}, mid{0}, treble{0}, gate{-81}, blend{.5f};
     std::atomic<float> compressor{0}, chorus{0}, delay{0}, reverb{0};
     std::atomic<float> chorusRate{.8f}, chorusDepth{.5f}, delayMs{350}, feedback{.35f}, decay{1.5f};
+    std::atomic<int> reverbType{0};
     std::atomic<bool> pedal{true}, amp{true}, cab{true}, post{false};
 };
 struct Calibration { bool valid=false; double db=0, gain=1; juce::String message; };
@@ -31,12 +36,12 @@ private:
     std::array<std::unique_ptr<nam::DSP>,4> stages;
     std::array<float,quantum> a{},b{},c{},d{};
     float pedalMix=1,ampMix=1,cabMix=1,gateGain=1, inputGain=1, outputGain=.25f;
-    juce::dsp::IIR::Filter<float> low,mid,high;
-    juce::dsp::Compressor<float> pre,post;
-    juce::dsp::Chorus<float> chorus;
-    juce::Reverb reverb;
-    std::array<float,48002> delayLine{};
-    size_t delayPos=0;
+    Eq3Band eq;
+    NoiseGate gate;
+    RigCompressor pre,post;
+    RigChorus chorus;
+    RigDelay delay;
+    RigReverb reverb;
     float oldBass=100,oldMid=100,oldTreble=100;
     // Coefficients are preallocated, updated without allocating in process().
     void updateEQ(float,float,float);
@@ -71,6 +76,10 @@ private:
     std::array<float,quantum> in{},out{};
     double clickPhase=0, clickAge=1000, lastCrossing=0, sampleCounter=0;
     int beat=0;
-    float previous=0, pitchSmooth=0;
+    GuitarTuner tuner;
+    juce::LagrangeInterpolator inputResampler, outputResampler;
+    std::vector<float> domainIn, domainOut, hostOut;
+    int inputCarry=0, outputCarry=0;
+    double domainClock=0;
 };
 }

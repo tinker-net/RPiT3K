@@ -2,7 +2,7 @@
 #include <fstream>
 #include <algorithm>
 #include <filesystem>
-#include <nlohmann/json.hpp>
+#include "json.hpp"
 namespace t3k {
 using Json=nlohmann::json;
 static std::filesystem::path path(const juce::File& f){return std::filesystem::u8path(f.getFullPathName().toStdString());}
@@ -50,21 +50,12 @@ Calibration calibrate(const juce::File& amplifier,double q,double adc){
 }
 Rig::Rig(const RigSpec& s){
     for(int i=0;i<4;++i)stages[i]=load(s.files[i],i<2?s.quality[i]:1.,i>=2);
-    juce::dsp::ProcessSpec spec{rate,quantum,1};
-    low.prepare(spec);mid.prepare(spec);high.prepare(spec);
-    low.coefficients=new juce::dsp::IIR::Coefficients<float>(1,0,0,1,0,0);
-    mid.coefficients=new juce::dsp::IIR::Coefficients<float>(1,0,0,1,0,0);
-    high.coefficients=new juce::dsp::IIR::Coefficients<float>(1,0,0,1,0,0);
-    pre.prepare(spec);post.prepare(spec);
-    for(auto* f:{&pre,&post}){f->setAttack(5);f->setRelease(150);}
-    chorus.prepare(spec);chorus.setCentreDelay(12);chorus.setFeedback(0);
-    reverb.setSampleRate(rate);
+    eq.Init(rate);
 }
 void Rig::updateEQ(float b,float m,float t){
-    using F=juce::dsp::IIR::ArrayCoefficients<float>;
-    if(b!=oldBass){*low.coefficients=F::makeLowShelf(rate,120,.707f,juce::Decibels::decibelsToGain(b));oldBass=b;}
-    if(m!=oldMid){*mid.coefficients=F::makePeakFilter(rate,750,.707f,juce::Decibels::decibelsToGain(m));oldMid=m;}
-    if(t!=oldTreble){*high.coefficients=F::makeHighShelf(rate,3500,.707f,juce::Decibels::decibelsToGain(t));oldTreble=t;}
+    if(b!=oldBass){eq.SetBass(b);oldBass=b;}
+    if(m!=oldMid){eq.SetMid(m);oldMid=m;}
+    if(t!=oldTreble){eq.SetTreble(t);oldTreble=t;}
 }
 void Rig::run(nam::DSP* m,float* src,float* dst,int n){
     if(m){NAM_SAMPLE* x=src;NAM_SAMPLE* y=dst;m->process(&x,&y,n);}
@@ -75,19 +66,18 @@ void Rig::process(const float* src,float* dst,int n,const Controls& ctl){
     jassert(n<=quantum);
     const float amount=ctl.compressor.load(),ch=ctl.chorus.load(),dl=ctl.delay.load(),rv=ctl.reverb.load();
     const bool postComp=ctl.post.load();
-    for(auto* f:{&pre,&post}){f->setThreshold(-12-24*amount);f->setRatio(1+5*amount);}
+    pre.set(postComp?0:amount);post.set(postComp?amount:0);
     updateEQ(ctl.bass.load(),ctl.mid.load(),ctl.treble.load());
-    chorus.setRate(ctl.chorusRate.load());chorus.setDepth(ctl.chorusDepth.load());chorus.setMix(.5f*ch);
-    juce::Reverb::Parameters rp;rp.roomSize=std::clamp(ctl.decay.load()/5.f,.04f,1.f);rp.wetLevel=rv;rp.dryLevel=1-rv;rp.width=0;reverb.setParameters(rp);
+    chorus.set(ch,ctl.chorusRate.load(),ctl.chorusDepth.load());
+    delay.set(dl,ctl.delayMs.load(),ctl.feedback.load());
+    reverb.set(rv,ctl.decay.load(),ctl.reverbType.load());
+    gate.set(ctl.gate.load());
     float gates[quantum];
     for(int i=0;i<n;++i){
         const auto x=std::isfinite(src[i])?src[i]:0.f;
         inputGain+=.0020811647f*(ctl.input.load()-inputGain);
-        const auto g=ctl.gate.load();
-        const auto db=juce::Decibels::gainToDecibels(std::abs(x),-100.f);
-        float target=g<=-81?1.f:juce::Decibels::decibelsToGain(std::min(0.f,(db-g)*2));
-        gateGain+=(target>gateGain?.008f:.00006f)*(target-gateGain);gates[i]=g<=-81?1.f:gateGain;
-        a[i]=amount>0&&!postComp?pre.processSample(0,x*inputGain):x*inputGain;
+        gate.process(x);gates[i]=gate.gain();
+        a[i]=pre.process(x*inputGain);
     }
     run(stages[0].get(),a.data(),b.data(),n);
     for(int i=0;i<n;++i){pedalMix=approach(pedalMix,ctl.pedal.load()?1.f:0.f);b[i]=a[i]+pedalMix*(b[i]-a[i]);}
@@ -98,14 +88,9 @@ void Rig::process(const float* src,float* dst,int n,const Controls& ctl){
     for(int i=0;i<n;++i){
         const float wet=stages[2]&&stages[3]?a[i]+blend*(b[i]-a[i]):stages[2]?a[i]:stages[3]?b[i]:c[i];
         cabMix=approach(cabMix,ctl.cab.load()?1.f:0.f);
-        d[i]=high.processSample(mid.processSample(low.processSample(c[i]+cabMix*(wet-c[i]))))*gates[i];
-        if(amount>0&&postComp)d[i]=post.processSample(0,d[i]);
+        d[i]=eq.Process(c[i]+cabMix*(wet-c[i]))*gates[i];
+        d[i]=reverb.process(delay.process(chorus.process(post.process(d[i]))));
     }
-    // Chorus operates on the mono block; effect state is local to this rig.
-    if(ch>0){float* ptr=d.data();juce::dsp::AudioBlock<float> block(&ptr,1,n);juce::dsp::ProcessContextReplacing<float> ctx(block);chorus.process(ctx);}
-    const auto lag=static_cast<size_t>(std::clamp(ctl.delayMs.load()*48.f,1.f,48000.f));
-    for(int i=0;i<n;++i){const auto echo=delayLine[(delayPos+delayLine.size()-lag)%delayLine.size()];delayLine[delayPos]=d[i]+echo*ctl.feedback.load();delayPos=(delayPos+1)%delayLine.size();d[i]+=dl*echo;}
-    if(rv>0)reverb.processMono(d.data(),n);
     for(int i=0;i<n;++i){outputGain+=.0020811647f*(ctl.output.load()-outputGain);const float y=d[i]*outputGain;dst[i]=std::isfinite(y)?std::clamp(y,-1.f,1.f):0.f;}
 }
 Engine::Engine(){active=new Rig(RigSpec{});}
@@ -113,7 +98,7 @@ Engine::~Engine(){delete active;delete pending.exchange(nullptr);delete retired.
 void Engine::publish(std::unique_ptr<Rig> p){delete pending.exchange(p.release());}
 void Engine::publishTrack(std::unique_ptr<Track> p){playing=false;position=0;duration=p?p->data.getNumSamples()/p->sampleRate:0;delete nextTrack.exchange(p.release());}
 void Engine::collect(){delete retired.exchange(nullptr);delete oldTrack.exchange(nullptr);}
-void Engine::audioDeviceAboutToStart(juce::AudioIODevice* d){deviceRate=d->getCurrentSampleRate();bufferSize=d->getCurrentBufferSizeSamples();enabled=false;clickPhase=0;clickAge=1000;}
+void Engine::audioDeviceAboutToStart(juce::AudioIODevice* d){deviceRate=d->getCurrentSampleRate();bufferSize=d->getCurrentBufferSizeSamples();enabled=false;clickPhase=0;clickAge=1000;inputResampler.reset();outputResampler.reset();inputCarry=outputCarry=0;domainClock=0;tuner=GuitarTuner{};const int cap=std::max(16384,d->getCurrentBufferSizeSamples()*16+256);domainIn.assign(cap,0);domainOut.assign(cap,0);hostOut.assign(cap,0);}
 void Engine::audioDeviceStopped(){enabled=false;deviceRate=0;bufferSize=0;}
 void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs,int ni,float* const* outputs,int no,int n,const juce::AudioIODeviceCallbackContext&){
     juce::ScopedNoDenormals guard;
@@ -122,18 +107,47 @@ void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs,int ni,
     if(!oldTrack.load())if(auto* p=nextTrack.exchange(nullptr)){oldTrack.store(track);track=p;}
     const float* src=nullptr;for(int c=0;c<ni;++c)if(inputs[c]){src=inputs[c];break;}
     const double sr=deviceRate.load();if(sr<=0)return;
-    const bool guitar=enabled.load()&&std::abs(sr-rate)<.1, tune=tuning.load();
+    const bool guitar=enabled.load(), tune=tuning.load();
     float ip=0,op=0;
+    if(n>int(hostOut.size())||n<=0)return;
+    std::fill_n(hostOut.data(),n,0.f);
+    if(guitar){
+        // Two streaming interpolators enclose the 48 kHz chain. Keep unconsumed
+        // input and output across callbacks, including non-integer ratios.
+        const int cap=int(domainIn.size());
+        if(std::abs(sr-rate)<.1){
+            for(int offset=0;offset<n;offset+=quantum){
+                const int count=std::min(quantum,n-offset);
+                for(int i=0;i<count;++i){in[i]=src?src[offset+i]:0;ip=std::max(ip,std::abs(in[i]));}
+                if(tune){if(tuner.push(in.data(),count))pitchHz=tuner.analyze().hz;}
+                else active->process(in.data(),hostOut.data()+offset,count,controls);
+            }
+        }else{
+            // input FIFO uses hostOut temporarily only until interpolation.
+            // Reserve a small lookahead for the interpolator's history.
+            if(inputCarry+n<cap&&outputCarry+int(std::ceil(n*rate/sr))+16<cap){
+                for(int i=0;i<n;++i){domainIn[inputCarry+i]=src?src[i]:0;ip=std::max(ip,std::abs(domainIn[inputCarry+i]));}
+                inputCarry+=n;
+                int count=std::max(0,int(std::floor((inputCarry-8)*rate/sr)));
+                int offset=0,used=0;
+                while(offset<count){
+                    const int k=std::min(quantum,count-offset);
+                    used+=inputResampler.process(sr/rate,domainIn.data()+used,in.data(),k);
+                    if(tune){if(tuner.push(in.data(),k))pitchHz=tuner.analyze().hz;std::fill_n(out.data(),k,0.f);}
+                    else active->process(in.data(),out.data(),k,controls);
+                    std::copy_n(out.data(),k,domainOut.data()+outputCarry);outputCarry+=k;offset+=k;
+                }
+                std::move(domainIn.begin()+used,domainIn.begin()+inputCarry,domainIn.begin());inputCarry-=used;
+                int ready=std::min(n,std::max(0,int(std::floor((outputCarry-8)*sr/rate))));
+                if(ready>0){int consumed=outputResampler.process(rate/sr,domainOut.data(),hostOut.data()+n-ready,ready);
+                    std::move(domainOut.begin()+consumed,domainOut.begin()+outputCarry,domainOut.begin());outputCarry-=consumed;}
+            }
+        }
+    }else{inputCarry=outputCarry=0;inputResampler.reset();outputResampler.reset();}
     for(int offset=0;offset<n;offset+=quantum){
         const int count=std::min(quantum,n-offset);
         for(int i=0;i<count;++i){
-            in[i]=src?src[offset+i]:0;
-            ip=std::max(ip,std::abs(in[i]));
-            if(tune&&guitar){++sampleCounter;if(previous<0&&in[i]>=0&&ip>.001f){const auto interval=sampleCounter-lastCrossing;lastCrossing=sampleCounter;if(interval>sr/1500&&interval<sr/40){const auto hz=float(sr/interval);pitchSmooth=pitchSmooth==0?hz:.8f*pitchSmooth+.2f*hz;pitchHz=pitchSmooth;}}previous=in[i];}
-        }
-        if(guitar&&!tune)active->process(in.data(),out.data(),count,controls);else std::fill_n(out.data(),count,0.f);
-        for(int i=0;i<count;++i){
-            float y=out[i];
+            float y=hostOut[offset+i];
             if(!tune&&metro.load()){
                 if(clickPhase>=1){clickPhase-=1;clickAge=0;beat=(beat+1)%std::max(1,beats.load());}
                 clickPhase+=bpm.load()/(60*sr);clickAge+=1/sr;
