@@ -13,6 +13,10 @@
 #include <thread>
 #include <condition_variable>
 
+namespace juce {
+static std::function<void()> ton3kAudioSettings;
+void ton3kRegisterAudioSettings(std::function<void()> fn) { ton3kAudioSettings=std::move(fn); }
+}
 class Ton3k final : public juce::AudioProcessor, private juce::Timer {
 public:
     using State=juce::AudioProcessorValueTreeState;
@@ -164,8 +168,8 @@ public:
             auto j=Json::parse(body.toStdString());
             if(!j.contains("enabled")||!j["enabled"].is_boolean())throw std::runtime_error("Invalid stomp state");
             {std::lock_guard<std::mutex> lock(configLock);
-             if(paths[0].isEmpty())throw std::runtime_error("Select a pedal first");
-             if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(j["enabled"].get<bool>()?1.f:0.f);}
+             if(paths[0].isEmpty())throw std::runtime_error("Select a pedal first");}
+            {if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(j["enabled"].get<bool>()?1.f:0.f);}
             return Json{{"enabled",v(20)>.5f}};
         }
         if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);practice.stop();return webStatus();}
@@ -176,12 +180,13 @@ public:
         auto j=body.isEmpty()?Json::object():Json::parse(body.toStdString());
         if(path=="/api/practice/waveform")return practice.waveform(juce::String(j.at("name").get<std::string>()));
         if(path=="/api/practice/transport")return practice.transport(j);
-        if(path=="/api/version")return Json{{"edition","Standalone"},{"version","0.4.0 development"},{"commit","shared UI"}};
+        if(path=="/api/version")return Json{{"edition","Standalone"},{"version","0.4.1 development"},{"commit","shared UI"}};
         if(path=="/api/settings"){ {std::lock_guard<std::mutex> lock(configLock);auto x=j.at("reference_dbu");if(!x.is_null()&&(!x.is_number()||x.get<double>()< -60||x.get<double>()>30))throw std::runtime_error("Invalid ADC reference");adcReference=x;}return webStatus();}
         if(path=="/api/appearance"){std::lock_guard<std::mutex> lock(configLock);for(auto& [k,val]:j.at("values").items())appearance[k]=val;return Json{{"appearance",appearance}};}
         if(path=="/api/calibrate"){
             std::lock_guard<std::mutex> lock(configLock);
-            auto it=library.find(juce::String(j.at("model").get<std::string>()));if(it==library.end())throw std::runtime_error("Unknown capture");
+            auto it=library.find(juce::String(j.at("model").get<std::string>()));if(it==library.end())throw std::runtime_error("Unknown amplifier capture");
+            if(paths[1]!=it->second||!juce::File(paths[1]).hasFileExtension("nam"))throw std::runtime_error("Calibration requires the selected second NAM amplifier");
             std::ifstream f(std::filesystem::u8path(it->second.toStdString()));Json model;f>>model;
             auto level=[](const Json& m)->Json{if(!m.is_object()||!m.contains("metadata")||!m["metadata"].is_object())return nullptr;auto x=m["metadata"].value("input_level_dbu",Json(nullptr));if(x.is_number()&&x.get<double>()>=-60&&x.get<double>()<=60)return x;return nullptr;};
             auto l=level(model);
@@ -468,15 +473,8 @@ class WebEditor final:public juce::AudioProcessorEditor{
                         });return;
                     }
                     if(path=="/plugin/audio-settings"){
-                        auto* top=getTopLevelComponent();
-                        if(auto* w=dynamic_cast<juce::DocumentWindow*>(top)){
-                            // JUCE's own Settings button invokes the existing device manager.
-                            for(auto* child:w->getChildren())
-                                if(auto* b=dynamic_cast<juce::Button*>(child);b&&b->getButtonText().containsIgnoreCase("Settings")){
-                                    b->triggerClick();done(juce::String("{}"));return;
-                                }
-                        }
-                        throw std::runtime_error("Native audio settings button unavailable");
+                        if(!juce::ton3kAudioSettings)throw std::runtime_error("Audio device manager not initialized");
+                        juce::ton3kAudioSettings();done(juce::String("{}"));return;
                     }
                     if(path=="/plugin/import"||path=="/plugin/import-folder"){
                         bool directory=path=="/plugin/import-folder";chooser=std::make_unique<juce::FileChooser>(directory?"Import library folder":"Import NAM and WAV files",juce::File{},directory?"*":"*.nam;*.wav");
