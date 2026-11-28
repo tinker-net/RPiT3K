@@ -1,0 +1,24 @@
+name: Publish desktop preview
+on:
+  push:
+    branches: [native-standalone]
+    paths: ['.github/workflows/publish-desktop-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified desktop CI artifacts
+        run: |
+          gh run download 46167819161 --dir dist
+          find dist -type f
+      - name: Publish experimental binaries
+        run: |
+          tag=desktop-preview-0.1
+          gh release create "$tag" --target 0b645f0c7e358f39d7abf2d9f7a10108338daa7c --prerelease --title "TON3K Standalone 0.1 — experimental" --notes "Experimental desktop preview for Windows, macOS and Linux. Not yet feature-equivalent to PiSound. macOS app is ad-hoc signed, not notarized. Built in CI run 46167819161." $(find dist -type f)
