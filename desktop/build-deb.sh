@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 dpkg-deb -x "dist/rpi-ton3k_${version}_${arch}.deb" "$work/base"
 root="$work/desktop"
 prefix="$root/usr/lib/ton3k-desktop"
-mkdir -p "$prefix" "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/applications"
+mkdir -p "$prefix" "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/doc"
 cp -a "$work/base/usr/lib/rpi-ton3k/rpi" "$work/base/usr/lib/rpi-ton3k/build-rpi" "$prefix/"
 install -Dm644 desktop/ton3k.py "$prefix/desktop/ton3k.py"
 cp -a "$work/base/usr/share/doc/rpi-ton3k" "$root/usr/share/doc/ton3k-desktop"
