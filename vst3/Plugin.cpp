@@ -15,6 +15,8 @@
 
 namespace juce {
 static std::function<void()> ton3kAudioSettings;
+static std::function<void(bool)> ton3kInputMute;
+void ton3kRegisterInputMute(std::function<void(bool)> fn) { ton3kInputMute=std::move(fn); }
 void ton3kRegisterAudioSettings(std::function<void()> fn) { ton3kAudioSettings=std::move(fn); }
 }
 class Ton3k final : public juce::AudioProcessor, private juce::Timer {
@@ -172,7 +174,7 @@ public:
             {if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(j["enabled"].get<bool>()?1.f:0.f);}
             return Json{{"enabled",v(20)>.5f}};
         }
-        if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);practice.stop();return webStatus();}
+        if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);if(juce::ton3kInputMute)juce::ton3kInputMute(true);practice.stop();return webStatus();}
         if(path=="/api/practice")return practice.list();
         if(path=="/api/scores")return practice.list(true);
         if(path=="/api/practice/status")return practice.status();
@@ -204,7 +206,7 @@ public:
             double ns=pr.value("slim",1.0),ns2=pr.value("slim2",1.0);if(ns!=slim||ns2!=slim2){slim=ns;slim2=ns2;dirty=true;} activeSlot=next;savedSlots[std::to_string(next)]=pr;
             auto set=[&](int i,float x){if(auto* q=state.getParameter(ids[i])){auto norm=q->convertTo0to1(x);if(std::abs(q->getValue()-norm)>1e-7f){q->beginChangeGesture();q->setValueNotifyingHost(norm);q->endChangeGesture();}}};
             for(int i=0;i<20;++i)if(i!=12&&i!=13&&pr.contains(webKeys[i])&&pr[webKeys[i]].is_number())set(i,pr[webKeys[i]].get<float>());
-            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply"){if(!supported.load())throw std::runtime_error("No active audio device. Open the native audio settings and choose an input and output.");desktopAudio.store(true);}
+            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply"){if(!supported.load())throw std::runtime_error("No active audio device. Open the native audio settings and choose an input and output.");if(juce::ton3kInputMute)juce::ton3kInputMute(false);desktopAudio.store(true);}
          }else if(path=="/api/favorite"||path=="/api/folder"){
             std::lock_guard<std::mutex> lock(configLock);std::lock_guard<std::mutex> g(libraryMutex());mergeLibraryUnlocked();
             auto k=juce::String(j.at("path").get<std::string>());
