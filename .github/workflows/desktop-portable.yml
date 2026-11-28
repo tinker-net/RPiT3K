@@ -33,7 +33,7 @@ jobs:
       - name: Build Base engine
         shell: bash
         run: |
-          cmake -S rpi -B build-rpi -DRPIT3K_EMBEDDED=OFF -DTON3K_PORTABLE_AUDIO=ON -DCMAKE_BUILD_TYPE=Release
+          cmake -S rpi -B build-rpi -DRPIT3K_EMBEDDED=OFF -DTON3K_PORTABLE_AUDIO=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
           cmake --build build-rpi --config Release --target rpit3k --parallel 2
           if [[ "${{ runner.os }}" == Windows ]]; then
             cp build-rpi/Release/rpit3k.exe build-rpi/
