@@ -117,7 +117,7 @@ public:
     void registerFile(const juce::File& file,juce::String name){
         int n=2;auto original=name;while(library.count(name)&&library[name]!=file.getFullPathName())name=original.upToLastOccurrenceOf(".",false,false)+" ("+juce::String(n++)+")"+file.getFileExtension();
         library[name]=file.getFullPathName();
-        auto parent=name.upToLastOccurrenceOf("/",false,false);while(parent.isNotEmpty()){folders.insert(parent);parent=parent.upToLastOccurrenceOf("/",false,false);}
+        auto parent=name;while(parent.containsChar('/')){parent=parent.upToLastOccurrenceOf("/",false,false);if(parent.isNotEmpty())folders.insert(parent);}
     }
     void importFiles(const juce::Array<juce::File>& files){
         std::lock_guard<std::mutex> lock(configLock);std::lock_guard<std::mutex> g(libraryMutex());mergeLibraryUnlocked();
@@ -166,7 +166,7 @@ public:
             {std::lock_guard<std::mutex> lock(configLock);
              if(paths[0].isEmpty())throw std::runtime_error("Select a pedal first");
              if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(j["enabled"].get<bool>()?1.f:0.f);}
-            return webStatus();
+            return Json{{"enabled",v(20)>.5f}};
         }
         if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);practice.stop();return webStatus();}
         if(path=="/api/practice")return practice.list();
@@ -466,6 +466,17 @@ class WebEditor final:public juce::AudioProcessorEditor{
                                 done(juce::String(Ton3k::Json{{"name",name.toStdString()}}.dump()));
                             }catch(const std::exception& e){done(juce::String(Ton3k::Json{{"error",e.what()}}.dump()));}
                         });return;
+                    }
+                    if(path=="/plugin/audio-settings"){
+                        auto* top=getTopLevelComponent();
+                        if(auto* w=dynamic_cast<juce::DocumentWindow*>(top)){
+                            // JUCE's own Settings button invokes the existing device manager.
+                            for(auto* child:w->getChildren())
+                                if(auto* b=dynamic_cast<juce::Button*>(child);b&&b->getButtonText().containsIgnoreCase("Settings")){
+                                    b->triggerClick();done(juce::String("{}"));return;
+                                }
+                        }
+                        throw std::runtime_error("Native audio settings button unavailable");
                     }
                     if(path=="/plugin/import"||path=="/plugin/import-folder"){
                         bool directory=path=="/plugin/import-folder";chooser=std::make_unique<juce::FileChooser>(directory?"Import library folder":"Import NAM and WAV files",juce::File{},directory?"*":"*.nam;*.wav");
