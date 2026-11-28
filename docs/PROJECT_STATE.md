@@ -37,16 +37,14 @@ Metronome output is independently selectable: Device (default, native click, Aud
 PiSound DEB now builds the checked-out revision instead of the historical pin and includes practice/backup modules, FFmpeg and local score assets. Dedicated state directory /var/lib/rpi-ton3k-pisound/data allows transactional sibling restore; first upgrade copies the old known data roots and retains originals. Settings exposes installed provenance and release navigation, not root-level installation. Browser metronome zero volume ramp corrected. Experimental ARM/x86 regression and Debian Trixie ARM package workflows added; no physical acceptance or CI success asserted yet. Portable individual presets are deferred to Native, MIDI Learn is out of scope, and Performance View is reserved for a future Android application. Authenticated one-click update installation remains open. Do not promote until GP8, backup/restore, browser output, package migration and physical button tests pass.
 
 ## Unified package policy
-All six Debian 13 variants use the same source revision and common practice/score/backup assets. Cortex-A76 Pi 5 editions enable Embedded; A72 Pi 4, A53 Pi 3/Zero 2, portable ARM64 and AMD64 default to NAM Core (A2 fast enabled). RPIT3K_EMBEDDED_OVERRIDE=ON/OFF permits future controlled comparisons. Original Zero/Zero W and 32-bit systems not targeted. General retains configurable ALSA and loopback defaults; no PiSound provisioning. General data moves to a service-writable child directory with original roots retained. General updater not yet integrated; neither edition has completed signed publication/UI update flow. A53 compilation does not establish realtime performance on Pi 3/Zero 2. Pending physical tests and six-variant CI.
 
 ## Platform acceptance policy — 2026-11-28
 | Edition | Target | Default backend | Hardware validation |
 | --- | --- | --- | --- |
 | PiSound | Pi 5 / Cortex-A76 | Embedded + NAM Core | Reference hardware; new DEB and Practice/GP acceptance pending |
-| General | Pi 5 / Cortex-A76 | Embedded + NAM Core | Pending |
-| General | Pi 4 / Cortex-A72 | NAM Core | Pending |
-| General | Pi 3/3+ and Zero 2 W / Cortex-A53 | NAM Core | Community testing requested; maintainer will not test these targets |
-| General | Portable ARM64 | NAM Core | Pending community validation |
+| General | ARM64 / Cortex-A76 | Embedded + NAM Core | Pending |
 | General | AMD64 / x86-64 | NAM Core | Maintainer intends to test later; no scheduled date |
 
-The dedicated PiSound edition deliberately targets Pi 5 (and the installer permits Compute Module 5). Its A76 binary, fixed low-latency defaults and autonomous button/hotspot integration are not validated for Pi 4. This is a TON3K distribution/support decision, not an assertion that Blokas PiSound is incompatible with Pi 4. Pi 4 users may try the General A72 package with officially installed PiSound and configurable ALSA, without automatic PiSound button/hotspot provisioning. No 32-bit builds or original Pi Zero/Zero W support. Successful CI builds are not evidence of sustainable real-time performance on actual hardware. Pi 3/Zero 2 W validation is explicitly a community contribution, not a prerequisite for closing the Pi 5 edition.
+
+## Current distribution (2026-11-28)
+Three Base packages: PiSound A76 and General A76 use Embedded/Core automatic fallback; General x86-64 uses Core. Standalone Linux ARM64/x86-64, Windows x64 and macOS Intel/Apple Silicon have successful CI and public preview packages. Hardware and full UI acceptance remain pending. Native frozen.
