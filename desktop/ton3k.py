@@ -103,7 +103,10 @@ def main():
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--smoke-test", action="store_true")
     parser.add_argument("--software-rendering", action="store_true", help="Diagnostic: disable Chromium GPU compositing")
+    parser.add_argument("--gpu-backend", choices=("default", "d3d11", "d3d9", "gl"), default="default", help="Diagnostic: select Chromium ANGLE backend")
     args = parser.parse_args()
+    if sys.platform == "win32" and args.gpu_backend != "default" and not args.software_rendering:
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --use-angle=" + args.gpu_backend).strip()
     if args.software_rendering:
         os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --disable-gpu").strip()
     from PyQt6.QtCore import QUrl, QTimer
@@ -115,7 +118,7 @@ def main():
     app.setApplicationName("TON3K")
     args.data = args.data.expanduser().resolve()
     log_path = setup_logging(args.data)
-    logging.info("Desktop startup: %s; software rendering=%s", sys.platform, args.software_rendering)
+    logging.info("Desktop startup: %s; software rendering=%s; GPU backend=%s", sys.platform, args.software_rendering, args.gpu_backend)
     try:
         server = make_server(args.data, args.device, args.port)
     except Exception as e:
