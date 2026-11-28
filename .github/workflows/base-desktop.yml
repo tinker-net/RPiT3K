@@ -1,7 +1,7 @@
 name: TON3K Base-derived desktop Linux
 on:
   push:
-    branches: [standalone-base]
+    branches: [standalone]
     paths: ['desktop/**','rpi/**','packaging/**','.github/workflows/base-desktop.yml']
   workflow_dispatch:
 permissions:
