@@ -91,7 +91,7 @@ public:
     void setStateInformation(const void* data,int size) override{
         if(auto xml=getXmlFromBinary(data,size)){
             auto t=juce::ValueTree::fromXml(*xml);if(t.hasType(state.state.getType())){
-                state.replaceState(t);
+                state.replaceState(t);desktopStomp.store(v(20)>.5f);
                 std::lock_guard<std::mutex> lock(configLock);
                 for(int i=0;i<4;++i)paths[i]=t.getProperty("file"+juce::String(i)).toString();
                 try{adcReference=nlohmann::json::parse(t.getProperty("adcReference","null").toString().toStdString());appearance=nlohmann::json::parse(t.getProperty("appearance","{}").toString().toStdString());savedSlots=nlohmann::json::parse(t.getProperty("webSlots","{}").toString().toStdString());activeSlot=juce::jlimit(1,4,int(t.getProperty("webActive",1)));if(savedSlots.contains(std::to_string(activeSlot))){auto& pr=savedSlots[std::to_string(activeSlot)];slim=pr.value("slim",1.0);slim2=pr.value("slim2",1.0);}auto lib=nlohmann::json::parse(t.getProperty("webLibrary","{}").toString().toStdString());for(auto it=lib.begin();it!=lib.end();++it)library[juce::String(it.key())]=juce::String(it.value().get<std::string>());}catch(...){savedSlots=nlohmann::json::object();}dirty=true;wake.notify_one();
@@ -142,7 +142,7 @@ public:
     Json webPreset(){
         Json j=Json::object();
         for(int i=0;i<20;++i)j[webKeys[i]]=(i==12||i==13)?0.f:v(i);
-        j["nam1_enabled"]=v(20)>.5f;j["bypass_nam2"]=v(21)<.5f;j["bypass_ir"]=v(22)<.5f;
+        j["nam1_enabled"]=stompEnabled();j["bypass_nam2"]=v(21)<.5f;j["bypass_ir"]=v(22)<.5f;
         j["slim"]=slim;j["slim2"]=slim2;
         const char* keys[]={"model","second","ir","ir2"};
         for(int i=0;i<4;++i){
@@ -171,8 +171,10 @@ public:
             if(!j.contains("enabled")||!j["enabled"].is_boolean())throw std::runtime_error("Invalid stomp state");
             {std::lock_guard<std::mutex> lock(configLock);
              if(paths[0].isEmpty())throw std::runtime_error("Select a pedal first");}
-            {if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(j["enabled"].get<bool>()?1.f:0.f);}
-            return Json{{"enabled",v(20)>.5f}};
+            const bool enabled=j["enabled"].get<bool>();
+            desktopStomp.store(enabled,std::memory_order_release);
+            if(auto* q=state.getParameter("stomp"))q->setValueNotifyingHost(enabled?1.f:0.f);
+            return Json{{"enabled",stompEnabled()}};
         }
         if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);if(juce::ton3kInputMute)juce::ton3kInputMute(true);practice.stop();return webStatus();}
         if(path=="/api/practice")return practice.list();
@@ -202,11 +204,12 @@ public:
             int next=std::stoi(j.at("slot").get<std::string>());if(next<1||next>4)throw std::runtime_error("Invalid preset");
             juce::String newPaths[4];const char* keys[]={"model","second","ir","ir2"};
             for(int i=0;i<4;++i){auto k=juce::String(pr.value(keys[i],std::string{}));if(k.isNotEmpty()){auto it=library.find(k);if(it==library.end())throw std::runtime_error("File not in library");newPaths[i]=it->second;}}
+            const bool pedalChanged=paths[0]!=newPaths[0],slotChanged=activeSlot!=next;
             for(int i=0;i<4;++i)if(paths[i]!=newPaths[i]){paths[i]=newPaths[i];dirty=true;}
             double ns=pr.value("slim",1.0),ns2=pr.value("slim2",1.0);if(ns!=slim||ns2!=slim2){slim=ns;slim2=ns2;dirty=true;} activeSlot=next;savedSlots[std::to_string(next)]=pr;
             auto set=[&](int i,float x){if(auto* q=state.getParameter(ids[i])){auto norm=q->convertTo0to1(x);if(std::abs(q->getValue()-norm)>1e-7f){q->beginChangeGesture();q->setValueNotifyingHost(norm);q->endChangeGesture();}}};
             for(int i=0;i<20;++i)if(i!=12&&i!=13&&pr.contains(webKeys[i])&&pr[webKeys[i]].is_number())set(i,pr[webKeys[i]].get<float>());
-            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply"){if(!supported.load())throw std::runtime_error("No active audio device. Open the native audio settings and choose an input and output.");if(juce::ton3kInputMute)juce::ton3kInputMute(false);desktopAudio.store(true);}
+            if(!juce::JUCEApplicationBase::isStandaloneApp()||slotChanged||pedalChanged){const bool enabled=slotChanged?pr.value("nam1_enabled",true):newPaths[0].isNotEmpty();desktopStomp.store(enabled);set(20,enabled?1:0);}set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply"){if(!supported.load())throw std::runtime_error("No active audio device. Open the native audio settings and choose an input and output.");if(juce::ton3kInputMute)juce::ton3kInputMute(false);desktopAudio.store(true);}
          }else if(path=="/api/favorite"||path=="/api/folder"){
             std::lock_guard<std::mutex> lock(configLock);std::lock_guard<std::mutex> g(libraryMutex());mergeLibraryUnlocked();
             auto k=juce::String(j.at("path").get<std::string>());
@@ -231,6 +234,8 @@ private:
     float v(int i) const{return params[i]->load(std::memory_order_relaxed);}
     std::atomic<bool> supported{false};
     std::atomic<bool> desktopAudio{false};
+    std::atomic<bool> desktopStomp{true};
+    bool stompEnabled() const {return juce::JUCEApplicationBase::isStandaloneApp()?desktopStomp.load(std::memory_order_acquire):v(20)>.5f;}
     bool audioRunning() const {return supported.load() && (!juce::JUCEApplicationBase::isStandaloneApp() || desktopAudio.load());}
     std::atomic<double> hostRate{0};
     bool direct=true;
@@ -243,7 +248,7 @@ private:
             }
         }
         current->controls(v(0),v(1),v(2),v(3),v(4),v(5),v(6),v(7),v(8),v(9),v(10),v(11),0.f,0.f,v(14),v(15),v(16),v(17),v(18),v(19));
-        current->set_stomp(v(20)>.5f);
+        current->set_stomp(stompEnabled());
         std::copy_n(src,64,current->x);current->process();
         for(int j=0;j<64;++j)dst[j]=current->y[j]*(fade?float(j)/63.f:1.f);
     }
@@ -265,7 +270,7 @@ private:
             {std::unique_lock<std::mutex> lock(configLock);wake.wait(lock,[&]{return quitting||dirty;});if(quitting)return;dirty=false;
             o.model=paths[0].toStdString();if(v(21)>.5f)o.second=paths[1].toStdString();
             if(v(22)>.5f){o.ir=paths[2].toStdString();o.ir2=paths[3].toStdString();}
-            o.slim=slim;o.slim2=slim2;o.input=v(0);o.output=v(1);o.nam1_enabled=v(20)>.5f;message="Loading rig";}
+            o.slim=slim;o.slim2=slim2;o.input=v(0);o.output=v(1);o.nam1_enabled=stompEnabled();message="Loading rig";}
             try{auto next=std::make_unique<ton3k::Chain>(o);
                 std::lock_guard<std::mutex> lock(configLock);if(quitting)return;if(dirty)continue;
                 delete pending.exchange(next.release(),std::memory_order_acq_rel);message="Rig loaded";
