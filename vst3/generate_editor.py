@@ -70,7 +70,7 @@ if "--standalone" in sys.argv[3:]:
  if(!state||busy||!el("model").value)return;
  const button=el("nam1Toggle"),desired=button.getAttribute("aria-pressed")!=="true";
  if(button.dataset.pending==="1")return;button.dataset.pending="1";
- try{await flushLive();state=await request("/api/stomp",JSON.stringify({enabled:desired}));setStompUI(state.presets[slot].nam1_enabled!==false);}
+ try{await flushLive();const result=await request("/api/stomp",JSON.stringify({enabled:desired}));state.presets[slot].nam1_enabled=result.enabled;setStompUI(result.enabled);}
  catch(e){notify(e.message,"error");}
  finally{delete button.dataset.pending;}
 };''',src,count=1,flags=re.S)
@@ -80,4 +80,11 @@ if "--standalone" in sys.argv[3:]:
     src=src.replace('</head>','<style>header .metrics,.toolbar-power,.hiz-panel{display:none!important}select:not([hidden]){color-scheme:dark;line-height:normal;padding-block:3px;min-height:30px}select option{background:#202022;color:#eee}*{scrollbar-width:thin;scrollbar-color:#515156 #18181a}</style></head>')
     src=src.replace('textContent="Device"','textContent="Guitar engine"').replace('textContent="Local"','textContent="System output"')
     src=src.replace('value="device">Device','value="device">Guitar engine').replace('value="browser">Browser','value="browser">System output')
+if "--standalone" in sys.argv[3:]:
+    src=src.replace('>Import files</button>','>Open files</button>')
+    src=src.replace('>Browse folder</button>','>Open folder</button>')
+    src=src.replace('aria-label="Audio settings & diagnostics" title="Audio settings & diagnostics"','aria-label="Audio settings" title="Audio settings"')
+    src=src.replace('el("settingsOpen").onclick=', 'el("settingsOpen").onclick=')
+    # Native settings entry point, after the original event wiring.
+    src=src.replace('</script></body></html>','el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");el("settingsDialog").showModal();}};\n</script></body></html>')
 Path(sys.argv[2]).write_text(src)
