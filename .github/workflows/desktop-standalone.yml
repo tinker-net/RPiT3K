@@ -50,6 +50,24 @@ jobs:
           else
             cmake -S vst3 -B build-vst3 -DTON3K_BUILD_STANDALONE=ON -DCMAKE_BUILD_TYPE=Release
           fi
+      - name: Verify generated editor and pedal toggle
+        shell: bash
+        run: |
+          python vst3/generate_editor.py vst3/desktop-shared.html build-vst3/editor-check.html --standalone
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html=Path("build-vst3/editor-check.html").read_text(encoding="utf-8")
+          scripts=re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>",html,re.S)
+          assert scripts
+          Path("build-vst3/editor-check.js").write_text("\\n".join(scripts),encoding="utf-8")
+          start=html.index('function setStompUI(enabled)')
+          end=html.index('function refreshCaptureFields()',start)
+          Path("build-vst3/stomp-check.js").write_text(html[start:end],encoding="utf-8")
+          assert '["practiceOpen","metroOpen","status","calibrate","settingsOpen"]' in html
+          PY
+          node --check build-vst3/editor-check.js
+          node vst3/tests/desktop_stomp_test.cjs build-vst3/stomp-check.js
       - name: Build standalone
         run: cmake --build build-vst3 --config Release --target TON3K_Standalone --parallel 2
       - name: Package macOS
@@ -95,4 +113,5 @@ jobs:
         run: |
           cd dist
           sha256sum *.zip > SHA256SUMS
+          printf "%s\\n" "$GITHUB_SHA" > BUILD-COMMIT.txt
           gh release create "standalone-juce-preview-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "TON3K JUCE Standalone preview ${GITHUB_RUN_NUMBER}" --notes "JUCE audio device manager, ASIO/WASAPI/CoreAudio, native web views. Compilation is not hardware acceptance. Feature parity with previous desktop edition remains under validation." *
