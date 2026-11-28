@@ -53,7 +53,7 @@ public:
         bool valid=std::isfinite(sr)&&sr>=8000&&sr<=384000;hostRate.store(sr);direct=std::abs(sr-48000.)<.01;setLatencySamples(valid?(direct?64:adapter.prepare(sr)):0);supported.store(valid);
         pos=0;std::fill_n(out,64,0.f);std::fill_n(in,64,0.f);
     }
-    void releaseResources() override{practice.stop();}
+    void releaseResources() override{supported.store(false);practice.stop();}
     void processBlock(juce::AudioBuffer<float>& buf,juce::MidiBuffer&) override{
         juce::ScopedNoDenormals guard;
         if(juce::JUCEApplicationBase::isStandaloneApp()&&!audioRunning()){buf.clear();return;}
@@ -172,7 +172,7 @@ public:
         if(path=="/api/practice")return practice.list();
         if(path=="/api/scores")return practice.list(true);
         if(path=="/api/practice/status")return practice.status();
-        if(path=="/api/levels")return Json{{"valid",supported.load()},{"input",inputPeak.exchange(0)},{"output",outputPeak.exchange(0)}};
+        if(path=="/api/levels")return Json{{"valid",audioRunning()},{"input",inputPeak.exchange(0)},{"output",outputPeak.exchange(0)}};
         auto j=body.isEmpty()?Json::object():Json::parse(body.toStdString());
         if(path=="/api/practice/waveform")return practice.waveform(juce::String(j.at("name").get<std::string>()));
         if(path=="/api/practice/transport")return practice.transport(j);
@@ -199,7 +199,7 @@ public:
             double ns=pr.value("slim",1.0),ns2=pr.value("slim2",1.0);if(ns!=slim||ns2!=slim2){slim=ns;slim2=ns2;dirty=true;} activeSlot=next;savedSlots[std::to_string(next)]=pr;
             auto set=[&](int i,float x){if(auto* q=state.getParameter(ids[i])){auto norm=q->convertTo0to1(x);if(std::abs(q->getValue()-norm)>1e-7f){q->beginChangeGesture();q->setValueNotifyingHost(norm);q->endChangeGesture();}}};
             for(int i=0;i<20;++i)if(i!=12&&i!=13&&pr.contains(webKeys[i])&&pr[webKeys[i]].is_number())set(i,pr[webKeys[i]].get<float>());
-            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply")desktopAudio.store(true);
+            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply"){if(!supported.load())throw std::runtime_error("No active audio device. Open the native audio settings and choose an input and output.");desktopAudio.store(true);}
          }else if(path=="/api/favorite"||path=="/api/folder"){
             std::lock_guard<std::mutex> lock(configLock);std::lock_guard<std::mutex> g(libraryMutex());mergeLibraryUnlocked();
             auto k=juce::String(j.at("path").get<std::string>());
@@ -493,11 +493,22 @@ public:
         auto o=options();
         if(Browser::areOptionsSupported(o)){browser=std::make_unique<Browser>(o);addAndMakeVisible(*browser);browser->goToURL(Browser::getResourceProviderRoot());}
         else{fallback=std::make_unique<Editor>(p);addAndMakeVisible(*fallback);switcher.setEnabled(false);}
-        switcher.setVisible(false);
+        if(!browser){addAndMakeVisible(switcher);switcher.setButtonText("WebView unavailable");switcher.setEnabled(false);}else switcher.setVisible(false);
         setResizable(true,true);setResizeLimits(760,560,2000,1400);setSize(1280,820);
+        if(juce::JUCEApplicationBase::isStandaloneApp()){
+            auto safe=juce::Component::SafePointer<WebEditor>(this);
+            juce::Timer::callAfterDelay(500,[safe]{
+                if(safe==nullptr)return;
+                if(auto* w=dynamic_cast<juce::DocumentWindow*>(safe->getTopLevelComponent())){
+                    w->setUsingNativeTitleBar(true);
+                    w->setTitleBarButtonsRequired(juce::DocumentWindow::allButtons,false);
+                    w->setResizable(true,false);
+                }
+            });
+        }
     }
     ~WebEditor() override{p.practice.stop();}
-    void resized() override{auto r=getLocalBounds();if(browser)browser->setBounds(r);if(fallback)fallback->setBounds(r);}
+    void resized() override{auto r=getLocalBounds();if(browser)browser->setBounds(r);if(fallback){switcher.setBounds(r.removeFromTop(28));fallback->setBounds(r);}}
 };
 
 juce::AudioProcessorEditor* Ton3k::createEditor(){return new WebEditor(*this);}
