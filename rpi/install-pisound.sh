@@ -9,13 +9,10 @@ cd "$root"
 command -v apt-get >/dev/null
 command -v systemctl >/dev/null
 model="$(tr -d '\0' </proc/device-tree/model)"
-cpu=""
-buffer=128
+cpu=cortex-a76
+buffer=64
 periods=3
-if [[ "$model" == *"Raspberry Pi 5"* || "$model" == *"Compute Module 5"* ]]; then cpu=cortex-a76; buffer=64
-elif [[ "$model" == *"Raspberry Pi 4"* || "$model" == *"Compute Module 4"* || "$model" == *"Raspberry Pi 400"* ]]; then cpu=cortex-a72
-else buffer=256
-fi
+[[ "$model" == *"Raspberry Pi 5"* || "$model" == *"Compute Module 5"* ]] || { echo "TON3K PiSound requires Raspberry Pi 5 or Compute Module 5"; exit 1; }
 blokas=no
 args=()
 jobs=2
