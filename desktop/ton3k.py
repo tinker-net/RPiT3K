@@ -102,7 +102,10 @@ def main():
     parser.add_argument("--data", type=Path, default=Path(os.getenv("LOCALAPPDATA", str(Path.home()/"Library/Application Support" if sys.platform=="darwin" else Path.home()/".local/share")))/"ton3k-standalone")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--smoke-test", action="store_true")
+    parser.add_argument("--software-rendering", action="store_true", help="Diagnostic: disable Chromium GPU compositing")
     args = parser.parse_args()
+    if args.software_rendering:
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --disable-gpu").strip()
     from PyQt6.QtCore import QUrl, QTimer
     from PyQt6.QtGui import QDesktopServices
     from PyQt6.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox
@@ -112,6 +115,7 @@ def main():
     app.setApplicationName("TON3K")
     args.data = args.data.expanduser().resolve()
     log_path = setup_logging(args.data)
+    logging.info("Desktop startup: %s; software rendering=%s", sys.platform, args.software_rendering)
     try:
         server = make_server(args.data, args.device, args.port)
     except Exception as e:
@@ -134,6 +138,10 @@ def main():
         return (url.scheme() == "http" and url.host() == "127.0.0.1"
                 and url.port() == server.server_port)
     class Page(QWebEnginePage):
+        def javaScriptConsoleMessage(self, level, message, line, source):
+            if level != QWebEnginePage.JavaScriptConsoleMessageLevel.InfoMessageLevel:
+                logging.warning("Web UI %s line %s: %s", level.name, line, message)
+
         def chooseFiles(self, mode, oldFiles, acceptedMimeTypes):
             if not local(self.url()):
                 return []
@@ -198,6 +206,7 @@ def main():
     profile.downloadRequested.connect(download)
     view = QWebEngineView(window)
     view.setPage(page)
+    page.renderProcessTerminated.connect(lambda status, code: logging.error("Web renderer terminated: %s (%s)", status.name, code))
     window.setCentralWidget(view)
     def loaded(ok):
         if not ok:
