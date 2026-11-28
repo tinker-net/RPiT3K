@@ -134,6 +134,31 @@ def main():
         return (url.scheme() == "http" and url.host() == "127.0.0.1"
                 and url.port() == server.server_port)
     class Page(QWebEnginePage):
+        def chooseFiles(self, mode, oldFiles, acceptedMimeTypes):
+            if not local(self.url()):
+                return []
+            start = getattr(self, "_last_directory", str(Path.home()))
+            modes = QWebEnginePage.FileSelectionMode
+            if mode == modes.FileSelectUploadFolder:
+                folder = QFileDialog.getExistingDirectory(window, "Choose folder", start)
+                if folder:
+                    self._last_directory = folder
+                    return [folder]
+                return []
+            # Let the OS provide local drives, network shares and standard navigation.
+            filters = "All files (*)"
+            patterns = [x for x in acceptedMimeTypes if x.startswith(".") and "/" not in x]
+            if patterns:
+                filters = "Supported files (" + " ".join("*" + x for x in patterns) + ");;All files (*)"
+            if mode == modes.FileSelectOpenMultiple:
+                files, _ = QFileDialog.getOpenFileNames(window, "Choose files", start, filters)
+            else:
+                file, _ = QFileDialog.getOpenFileName(window, "Choose file", start, filters)
+                files = [file] if file else []
+            if files:
+                self._last_directory = str(Path(files[0]).parent)
+            return files
+
         def acceptNavigationRequest(self, url, kind, is_main):
             if local(url) or url.scheme() in ("about", "blob", "data"):
                 return True
