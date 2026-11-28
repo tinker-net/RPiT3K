@@ -427,7 +427,7 @@ class Controller:
         self.logs.clear()
         try:
             if benchmark:
-                test=subprocess.run(cmd+["--benchmark"],capture_output=True,text=True,timeout=30)
+                test=subprocess.run(cmd+["--benchmark"],capture_output=True,text=True,timeout=30,**({"creationflags":subprocess.CREATE_NO_WINDOW} if os.name=="nt" else {}))
                 if test.returncode:
                     raise ValueError(test.stderr.strip() or "Model validation failed")
                 self.logs.append(test.stdout.strip())
