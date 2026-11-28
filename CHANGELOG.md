@@ -1,3 +1,10 @@
+# Distribution update — 2026-11-28
+
+- Base PiSound and General ARM64 Cortex-A76: Embedded/Core automatic fallback; General x86-64: Core.
+- Three active Base package targets only; historical packages retained.
+- Standalone Windows, macOS Intel/Apple Silicon and Linux ARM64/x86-64 published from 19bc8ef; real-device validation pending.
+- Native frozen.
+
 # Changelog
 
 ## PiSound source — 2026-11-26
