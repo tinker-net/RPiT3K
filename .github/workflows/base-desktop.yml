@@ -1,0 +1,46 @@
+name: TON3K Base-derived desktop Linux
+on:
+  push:
+    branches: [standalone-base]
+    paths: ['desktop/**','rpi/**','packaging/**','.github/workflows/base-desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates build-essential cmake libasound2-dev python3 nodejs npm dpkg-dev ffmpeg openssl python3-pyqt6 python3-pyqt6.qtwebengine
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: bash desktop/build-deb.sh "0.3.0~desktop${GITHUB_RUN_NUMBER}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TON3K-Base-Desktop-${{ matrix.arch }}
+          path: dist/ton3k-desktop_*.deb
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: TON3K-Base-Desktop-*
+          merge-multiple: true
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          test "$(find . -name '*.deb' | wc -l)" -eq 2
+          sha256sum *.deb > SHA256SUMS
+          gh release create "desktop-base-preview-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "TON3K Base desktop Linux preview ${GITHUB_RUN_NUMBER}" --notes "Uses the actual Base web UI, controller and audio engine. Linux only; desktop runtime and physical audio acceptance pending. Windows and macOS require portable audio and IPC adapters." *.deb SHA256SUMS
