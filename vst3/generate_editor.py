@@ -52,4 +52,15 @@ a=src.index("<hr><h2 hidden>Backup &amp; restore")
 b=src.index("</dialog>",a)
 src=src[:a]+"<div hidden>"+src[a:b]+"</div>"+src[b:]
 replace('Audio settings & diagnostics','Host audio & diagnostics')
+# Desktop builds share the same editor but expose the original audio switch.
+if "--standalone" in sys.argv[3:]:
+    src=src.replace("#tuner,#status,","#tuner,")
+    src=src.replace('textContent="DAW"','textContent="Device"')
+    src=src.replace("Try DAW output.","Try Device output.")
+    src=src.replace("Use Local output for speed changes","Use Local output for speed changes")
+    src=src.replace("Host audio & diagnostics","Audio settings & diagnostics")
+    src=src.replace("DAW input must be unity; ","")
+    src=src.replace("Host: ","Device: ")
+    src=src.replace("samples reported plugin latency","samples internal processing latency")
+    src=src.replace("independent of DAW transport","independent of device transport")
 Path(sys.argv[2]).write_text(src)
