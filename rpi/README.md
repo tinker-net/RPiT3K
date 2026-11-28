@@ -1,6 +1,6 @@
 # Native Linux engine — architecture and reproducibility
 
-Current maintained editions: [Pisound](../README-PISOUND.md) (rpi-ui), [General ALSA](https://github.com/tinker-net/RPiT3K/tree/rpi-general) (rpi-general). Read [project status](../docs/PROJECT_STATE.md), [historical engine measurements](../docs/ENGINE_VALIDATION_2026-11-25.md) and [DaisySP validation](../docs/DAISYSP_VALIDATION.md) for evidence, not just feature claims.
+Current maintained editions: [Pisound](../README-PISOUND.md) (base), [General ALSA](https://github.com/tinker-net/RPiT3K/tree/base) (base). Read [project status](../docs/PROJECT_STATE.md), [historical engine measurements](../docs/ENGINE_VALIDATION_2026-11-25.md) and [DaisySP validation](../docs/DAISYSP_VALIDATION.md) for evidence, not just feature claims.
 
 ## Architecture
 
@@ -65,7 +65,7 @@ ctest --test-dir build-rpi --output-on-failure -V
 ./build-rpi/rpit3k --bypass --verify
 ```
 
-Skip clone if already checked out; do not overwrite local changes. Pi 5 may add -DRPIT3K_CPU=cortex-a76, Pi 4 cortex-a72. Embedded fetch uses v2.0.0 tag, not a content hash; network needed for first build. CMake warns about legacy FetchContent_Populate on 3.31; nonfatal. Shared librpit3k-daisysp.so must remain available (build-tree RPATH). Do not distribute standalone binary without library and licenses.
+Skip clone if already checked out; do not overwrite local changes. ARM64 builds require -DRPIT3K_CPU=cortex-a76 and Embedded enabled; x86-64 uses Core. Embedded fetch uses v2.0.0 tag, not a content hash; network needed for first build. CMake warns about legacy FetchContent_Populate on 3.31; nonfatal. Shared librpit3k-daisysp.so must remain available (build-tree RPATH). Do not distribute standalone binary without library and licenses.
 
 ### Additional reproduction (offline, no ALSA)
 
