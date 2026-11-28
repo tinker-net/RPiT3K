@@ -73,6 +73,14 @@ PCM open_pcm(const char* device, snd_pcm_stream_t stream) {
     return pcm;
 }
 #endif
+// ESTRPIPE is an ALSA/Linux suspend error, absent on Darwin.
+bool recoverable_audio_error(long code) {
+    if(code==-EPIPE)return true;
+#ifndef TON3K_PORTABLE_AUDIO
+    if(code==-ESTRPIPE)return true;
+#endif
+    return false;
+}
 struct Options {
     std::string device = "hw:pisound", model, second, ir, ir2, render_in, render_out;
     double slim = 1., slim2 = 1.;
@@ -441,7 +449,7 @@ int main(int argc,char** argv) {
                 auto n=snd_pcm_readi(cap.get(),buf+got*2,block-got);
 #endif
                 if(n==-EINTR)continue;
-                if(n==-EPIPE || n==-ESTRPIPE){failed=true;break;}
+                if(recoverable_audio_error(n)){failed=true;break;}
                 if(n<0)throw std::runtime_error("Audio capture failed: "+std::to_string(n));
                 if(n==0)continue;
                 got+=n;
@@ -490,7 +498,7 @@ int main(int argc,char** argv) {
                     auto w=snd_pcm_writei(play.get(),buf+done*2,block-done);
 #endif
                     if(w==-EINTR)continue;
-                    if(w==-EPIPE || w==-ESTRPIPE){failed=true;break;}
+                    if(recoverable_audio_error(w)){failed=true;break;}
                     if(w<0)throw std::runtime_error("Audio playback failed: "+std::to_string(w));
                     if(w==0)continue;
                     done+=w;
