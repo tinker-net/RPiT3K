@@ -12,19 +12,27 @@ Independent, open-source NAM guitar processor for dedicated hardware, Linux and 
 
 ---
 
-## TON3K PiSound
+## TON3K Base — PiSound (reference)
 
 A dedicated guitar rig for Raspberry Pi 5 and Blokas PiSound. Browser control, physical button gestures, optional hotspot, four presets and offline audio processing. Current PiSound source includes Practice Mode, smart NAM/IR library and offline backup. [Validation and rollback](docs/PROJECT_STATE.md). Published DEBs are older snapshots.
 
 [Installation guide](README-PISOUND.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
 
-## TON3K Standalone
+## TON3K Base — General Linux
 
 A hardware-independent Linux guitar processor for ARM64 and x86-64, using configurable ALSA input/output. No PiSound driver, button or hotspot dependency. Raspberry Pi 4/5 and compatible 64-bit Linux systems.
 
 [Installation guide](README-GENERAL.md) · [Debian packages](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
 
-## TON3K Native
+## TON3K Standalone — desktop
+
+Second development priority: a desktop application for Windows x64, macOS Universal, Linux x86-64 and Linux ARM64. PiSound defines the user interface and functional acceptance criteria. The current JUCE-based preview is experimental and does not yet implement full Base parity.
+
+[Desktop source](https://github.com/tinker-net/RPiT3K/tree/native-standalone) · [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml)
+
+## TON3K Native — paused
+
+Development is paused while Base and Standalone converge. Existing plugin work is retained.
 
 The TON3K experience inside a DAW. VST3 for Windows, macOS and Linux; AU for macOS; LV2 for Linux. Native 0.1 was tested in Cubase on Apple Silicon; 0.2 is a development preview with successful CI builds, not yet host-validated.
 
@@ -32,7 +40,7 @@ The TON3K experience inside a DAW. VST3 for Windows, macOS and Linux; AU for mac
 
 ---
 
-**Shared direction:** one DSP core, consistent interface, shared library conventions and portable presets. Full convergence is a roadmap goal, not yet complete.
+**Development order:** Base PiSound → Base General ARM64/x86-64 → desktop Standalone → Native (paused). PiSound defines shared behavior; platform-specific code is limited to hardware/OS integration. Full convergence is a roadmap goal, not yet complete.
 
 ## Downloads
 
@@ -43,10 +51,10 @@ The current published packages are experimental. Install only one variant; read 
 | Edition | Target | Package |
 | --- | --- | --- |
 | PiSound | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k-pisound_0.1.0.preview54_arm64-cortex-a76.deb) |
-| Standalone | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a76.deb) |
-| Standalone | Pi 4 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a72.deb) |
-| Standalone | ARM64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64.deb) |
-| Standalone | AMD64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_amd64.deb) |
+| Base General | Pi 5 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a76.deb) |
+| Base General | Pi 4 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64-cortex-a72.deb) |
+| Base General | ARM64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_arm64.deb) |
+| Base General | AMD64 | [DEB](https://github.com/tinker-net/RPiT3K/releases/download/deb-preview-54/rpi-ton3k_0.1.0.preview54_amd64.deb) |
 
 [Release notes and SHA256 sums](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
 
@@ -64,7 +72,8 @@ These CI artifacts require GitHub login and expire. Native release publication i
 ## Documentation
 
 - [PiSound](README-PISOUND.md)
-- [Standalone](README-GENERAL.md)
+- [Base General](README-GENERAL.md)
+- [Desktop Standalone](https://github.com/tinker-net/RPiT3K/tree/native-standalone)
 - [Native plugins](vst3/README.md)
 - [Debian packaging](packaging/README.md)
 - [Architecture and source map](docs/ARCHITECTURE.md)
@@ -75,7 +84,7 @@ These CI artifacts require GitHub login and expire. Native release publication i
 
 ## Project status
 
-PiSound is the reference hardware. Standalone uses its own validated source snapshot pending full integration. Native shares DSP components but still has a separate chain implementation. No personal captures, API credentials or commercial IRs are distributed.
+PiSound is the canonical product and reference implementation. General headless Linux and desktop Standalone must converge on its UI, feature behavior, library and preset semantics. Native is paused. Existing source snapshots remain separate until regression-tested convergence. No personal captures, API credentials or commercial IRs are distributed.
 
 ## Credits and licensing
 
