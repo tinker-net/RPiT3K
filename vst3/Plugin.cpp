@@ -56,6 +56,7 @@ public:
     void releaseResources() override{practice.stop();}
     void processBlock(juce::AudioBuffer<float>& buf,juce::MidiBuffer&) override{
         juce::ScopedNoDenormals guard;
+        if(juce::JUCEApplicationBase::isStandaloneApp()&&!audioRunning()){buf.clear();return;}
         if(!supported.load()){
             for(int c=getTotalNumInputChannels();c<buf.getNumChannels();++c)buf.clear(c,0,buf.getNumSamples());
             return;
@@ -155,10 +156,11 @@ public:
         loadLibrary(); auto currentPreset=webPreset();savedSlots[std::to_string(activeSlot)]=currentPreset;
         for(int i=1;i<=4;++i){auto key=std::to_string(i);if(!savedSlots.contains(key)){auto empty=currentPreset;for(auto* k:{"model","second","ir","ir2"})empty[k]="";savedSlots[key]=empty;}}
         Json files=Json::array(), fs=Json::array(), fav=Json::array();for(const auto& kv:library)files.push_back(kv.first.toStdString());for(auto& k:folders)fs.push_back(k.toStdString());for(auto& k:favorites)fav.push_back(k.toStdString());
-        return Json{{"files",files},{"folders",fs},{"favorites",fav},{"presets",savedSlots},{"active",std::to_string(activeSlot)},{"settings",{{"last",std::to_string(activeSlot)},{"reference_dbu",adcReference}}},{"running",supported.load()},{"host_rate",hostRate.load()},{"host_latency",getLatencySamples()},{"logs",Json::array({message.toStdString()})},{"cloud_enabled",false},{"poweroff_enabled",false},{"amp_art",Json::object()},{"appearance",appearance}};
+        return Json{{"files",files},{"folders",fs},{"favorites",fav},{"presets",savedSlots},{"active",std::to_string(activeSlot)},{"settings",{{"last",std::to_string(activeSlot)},{"reference_dbu",adcReference}}},{"running",audioRunning()},{"host_rate",hostRate.load()},{"host_latency",getLatencySamples()},{"logs",Json::array({message.toStdString()})},{"cloud_enabled",false},{"poweroff_enabled",false},{"amp_art",Json::object()},{"appearance",appearance}};
     }
     Json webRequest(const juce::String& path,const juce::String& body){
         if(path=="/api/status")return webStatus();
+        if(path=="/api/stop"&&juce::JUCEApplicationBase::isStandaloneApp()){desktopAudio.store(false);practice.stop();return webStatus();}
         if(path=="/api/practice")return practice.list();
         if(path=="/api/scores")return practice.list(true);
         if(path=="/api/practice/status")return practice.status();
@@ -179,7 +181,7 @@ public:
             Json result={{"model_dbu",l},{"reference_dbu",adcReference},{"gain",nullptr},{"db",nullptr}};
             if(l.is_null())result["status"]="missing_metadata";else if(adcReference.is_null())result["status"]="missing_adc";else{double db=adcReference.get<double>()-l.get<double>(),gain=std::pow(10.,db/20.);result["db"]=db;result["status"]=gain>=.000001&&gain<=2?"ready":"out_of_range";if(gain>=.000001&&gain<=2)result["gain"]=gain;}return result;
         }
-        if(path=="/api/edit"||path=="/api/save"){
+        if(path=="/api/edit"||path=="/api/save"||(path=="/api/apply"&&juce::JUCEApplicationBase::isStandaloneApp())){
             auto pr=j.at("preset");
             std::lock_guard<std::mutex> lock(configLock);
             int next=std::stoi(j.at("slot").get<std::string>());if(next<1||next>4)throw std::runtime_error("Invalid preset");
@@ -189,7 +191,7 @@ public:
             double ns=pr.value("slim",1.0),ns2=pr.value("slim2",1.0);if(ns!=slim||ns2!=slim2){slim=ns;slim2=ns2;dirty=true;} activeSlot=next;savedSlots[std::to_string(next)]=pr;
             auto set=[&](int i,float x){if(auto* q=state.getParameter(ids[i])){auto norm=q->convertTo0to1(x);if(std::abs(q->getValue()-norm)>1e-7f){q->beginChangeGesture();q->setValueNotifyingHost(norm);q->endChangeGesture();}}};
             for(int i=0;i<20;++i)if(i!=12&&i!=13&&pr.contains(webKeys[i])&&pr[webKeys[i]].is_number())set(i,pr[webKeys[i]].get<float>());
-            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();
+            set(20,pr.value("nam1_enabled",true)?1:0);set(21,pr.value("bypass_nam2",false)?0:1);set(22,pr.value("bypass_ir",false)?0:1);wake.notify_one();if(path=="/api/apply")desktopAudio.store(true);
          }else if(path=="/api/favorite"||path=="/api/folder"){
             std::lock_guard<std::mutex> lock(configLock);std::lock_guard<std::mutex> g(libraryMutex());mergeLibraryUnlocked();
             auto k=juce::String(j.at("path").get<std::string>());
@@ -213,6 +215,8 @@ private:
     std::vector<std::atomic<float>*> params;
     float v(int i) const{return params[i]->load(std::memory_order_relaxed);}
     std::atomic<bool> supported{false};
+    std::atomic<bool> desktopAudio{false};
+    bool audioRunning() const {return supported.load() && (!juce::JUCEApplicationBase::isStandaloneApp() || desktopAudio.load());}
     std::atomic<double> hostRate{0};
     bool direct=true;
     ton3k::RateAdapter adapter;
