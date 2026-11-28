@@ -392,7 +392,7 @@ class Controller:
                 continue
             self.logs.append(line)
             match=(re.search(r"\bxruns=(\d+)\b",line) if line.startswith("DSP ") else
-                   re.fullmatch(r"ALSA (?:xrun/restart #|xruns/restarts: )(\d+)",line))
+                   re.fullmatch(r"(?:ALSA|Audio) (?:xrun/restart #|xruns/restarts: )(\d+)",line))
             if match:
                 n=int(match.group(1))
                 with self.xrun_lock:
@@ -401,7 +401,7 @@ class Controller:
                         proc.rpit3k_xruns=n
                         self.xrun_total+=n-old
                 if n>old:
-                    print("ALSA recovery: engine count="+str(n),flush=True)
+                    print("Audio recovery: engine count="+str(n),flush=True)
 
     def xrun_status(self):
         with self.xrun_lock:
@@ -635,18 +635,9 @@ class Controller:
             raise
 
     def telemetry(self):
-        try:
-            v=list(map(int,Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
-            now=(sum(v),v[3]+v[4])
-            if self.cpu_prev:
-                dt=now[0]-self.cpu_prev[0];di=now[1]-self.cpu_prev[1]
-                if dt>0:self.cpu_pct=round(100*(dt-di)/dt,1)
-            self.cpu_prev=now
-        except (OSError,ValueError,IndexError): pass
-        try: temp=round(int(Path("/sys/class/thermal/thermal_zone0/temp").read_text())/1000,1)
-        except (OSError,ValueError): temp=None
         b,p=self.settings["buffer"],self.settings["periods"]
-        return dict(cpu=self.cpu_pct,temp=temp,buffer=b,periods=p,period_ms=b/48,buffer_ms=b*p/48,**self.xrun_status())
+        # These values describe the requested buffer configuration only.
+        return dict(cpu=None,temp=None,buffer=b,periods=p,period_ms=b/48,buffer_ms=b*p/48,**self.xrun_status())
 
     def button_status(self):
         return dict(presets={k:dict(v) for k,v in self.presets.items()},active=self.active,settings=dict(self.settings),running=self.proc is not None and self.proc.poll() is None,button_revision=getattr(self,"button_revision",0))
