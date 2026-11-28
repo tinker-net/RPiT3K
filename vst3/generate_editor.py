@@ -67,16 +67,18 @@ if "--standalone" in sys.argv[3:]:
     # Separate pedal event from preset editing; no structural rebuild.
     import re
     src,n=re.subn(r'el\("nam1Toggle"\)\.onclick=.*?;\};', '''el("nam1Toggle").onclick=async()=>{
- if(!state||busy||!el("model").value)return;
+ if(!state||!el("model").value)return;
  const button=el("nam1Toggle"),desired=button.getAttribute("aria-pressed")!=="true";
  if(button.dataset.pending==="1")return;button.dataset.pending="1";
- try{await flushLive();const result=await request("/api/stomp",JSON.stringify({enabled:desired}));state.presets[slot].nam1_enabled=result.enabled;setStompUI(result.enabled);}
+ try{
+  if(livePending)livePending.preset.nam1_enabled=desired;
+  const result=await request("/api/stomp",JSON.stringify({enabled:desired}));
+  state.presets[slot].nam1_enabled=result.enabled;setStompUI(result.enabled);
+ }
  catch(e){notify(e.message,"error");}
  finally{delete button.dataset.pending;}
 };''',src,count=1,flags=re.S)
     if n!=1:raise RuntimeError("Stomp adapter anchor changed")
-    src=src.replace('el("slots").replaceChildren();renderTree();','const slotKey=JSON.stringify([Object.keys(state.presets),slot,busy]);renderTree();if(el("slots").dataset.key!==slotKey){el("slots").dataset.key=slotKey;el("slots").replaceChildren();')
-    src=src.replace('el("slots").append(b);}updateAmp();refreshCalibration();','el("slots").append(b);}}updateAmp();refreshCalibration();')
     src=src.replace('</head>','<style>header .metrics,.toolbar-power,.hiz-panel{display:none!important}select:not([hidden]){color-scheme:dark;line-height:normal;padding-block:3px;min-height:30px}select option{background:#202022;color:#eee}*{scrollbar-width:thin;scrollbar-color:#515156 #18181a}</style></head>')
     src=src.replace('textContent="Device"','textContent="Guitar engine"').replace('textContent="Local"','textContent="System output"')
     src=src.replace('value="device">Device','value="device">Guitar engine').replace('value="browser">Browser','value="browser">System output')
@@ -87,4 +89,17 @@ if "--standalone" in sys.argv[3:]:
     src=src.replace('el("settingsOpen").onclick=', 'el("settingsOpen").onclick=')
     # Native settings entry point, after the original event wiring.
     src=src.replace('</script></body></html>','el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");el("settingsDialog").showModal();}};\n</script></body></html>')
+if "--standalone" in sys.argv[3:]:
+    # Preserve practice and score controls, independent of the guitar audio switch.
+    src=src.replace('let practiceRoute="device"','let practiceRoute="browser"')
+    src=src.replace('el("practiceOutput").value="device";','el("practiceOutput").value="browser";')
+    src=src.replace('el("practiceSpeed").disabled=true;el("practiceSpeed").title="Use Local output for speed changes";','el("practiceSpeed").disabled=false;')
+    src=src.replace('header .metrics,','header .metrics .metric,')
+    src=src.replace('</head>','<style>#practiceOpen,#metroOpen,#calibrate,#settingsOpen,#status,#scoreToggle{display:inline-flex!important} #practiceOpen{visibility:visible!important}</style></head>')
+    src=src.replace('el("calibrate").onclick=()=>{','el("calibrate").onclick=()=>{el("reference_dbu").value=state?.settings?.reference_dbu??"";')
+    src=src.replace('for(const id of ["buffer","periods","reference_dbu"])el(id).addEventListener("change",()=>el("audioSettings").onclick());','''el("reference_dbu").addEventListener("change",async()=>{
+ try{state=await request("/api/settings",JSON.stringify({reference_dbu:el("reference_dbu").value===""?null:Number(el("reference_dbu").value)}));calibrationKey="";refreshCalibration();}
+ catch(e){notify(e.message,"error");}
+});''')
+    src=src.replace('el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");el("settingsDialog").showModal();}};','el("settingsOpen").onclick=async()=>{try{await request("/plugin/audio-settings");}catch(e){notify(e.message,"error");}};')
 Path(sys.argv[2]).write_text(src)
