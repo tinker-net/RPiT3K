@@ -13,10 +13,7 @@ jobs:
       matrix:
         include:
           - {runner: ubuntu-24.04-arm, cpu: cortex-a76, edition: pisound, name: pisound-pi5}
-          - {runner: ubuntu-24.04-arm, cpu: cortex-a76, edition: general, name: general-pi5}
-          - {runner: ubuntu-24.04-arm, cpu: cortex-a72, edition: general, name: general-pi4}
-          - {runner: ubuntu-24.04-arm, cpu: cortex-a53, edition: general, name: general-pi3-zero2}
-          - {runner: ubuntu-24.04-arm, cpu: '', edition: general, name: general-arm64}
+          - {runner: ubuntu-24.04-arm, cpu: cortex-a76, edition: general, name: general-arm64}
           - {runner: ubuntu-24.04, cpu: '', edition: general, name: general-amd64}
     runs-on: ${{ matrix.runner }}
     container: debian:trixie
@@ -57,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          test "$(find . -name '*.deb' | wc -l)" -eq 6
+          test "$(find . -name '*.deb' | wc -l)" -eq 3
           if [[ -n "$SIGNING_KEY" && -n "$PUBLIC_KEY" ]]; then
             umask 077
             key=$(mktemp); pub=$(mktemp)
@@ -73,4 +70,4 @@ jobs:
           fi
           sha256sum *.deb > SHA256SUMS
           tag="ton3k-experimental-${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "TON3K experimental ${GITHUB_RUN_NUMBER}" --notes "Six unified Debian 13 packages. PiSound Pi 5 reference; other hardware validation pending. Pi 3/Zero 2 community testing; x86 future testing. Signed assets enable in-app updates only on installations with the trusted public key." ./*.deb SHA256SUMS $(find . -name '*.sig')
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "TON3K experimental ${GITHUB_RUN_NUMBER}" --notes "Three unified Debian 13 packages: PiSound Pi 5 and General ARM64 (Cortex-A76, Embedded/Core), General x86-64 (Core). Physical validation pending. Signed assets enable in-app updates only on installations with the trusted public key." ./*.deb SHA256SUMS $(find . -name '*.sig')
