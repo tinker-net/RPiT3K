@@ -12,6 +12,21 @@ Independent, open-source NAM guitar processor for dedicated hardware, Linux and 
 
 ---
 
+## Start here — active builds
+
+| Priority | Build | Source | Downloads |
+| --- | --- | --- | --- |
+| 1 | Base PiSound — Pi 5 ARM64 | [rpi-ui](https://github.com/tinker-net/RPiT3K/tree/rpi-ui) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
+| 1 | Base General — ARM64 | [rpi-general](https://github.com/tinker-net/RPiT3K/tree/rpi-general) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
+| 1 | Base General — x86-64 | [rpi-general](https://github.com/tinker-net/RPiT3K/tree/rpi-general) | [DEB releases](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54) |
+| 2 | Standalone — Windows x64 | [native-standalone](https://github.com/tinker-net/RPiT3K/tree/native-standalone) | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
+| 2 | Standalone — macOS Universal | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
+| 2 | Standalone — Linux x86-64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
+| 2 | Standalone — Linux ARM64 | same | [Desktop CI](https://github.com/tinker-net/RPiT3K/actions/workflows/desktop-standalone.yml) |
+| Paused | Native — DAW plugins | [native-unified](https://github.com/tinker-net/RPiT3K/tree/native-unified) | [0.3.1 CI](https://github.com/tinker-net/RPiT3K/actions/runs/46129870555) |
+
+Only these four source branches are active product references (Native is frozen); `main` is the documentation entry point. Other branches are historical or experimental, not installation recommendations. The DEB links are historical previews, not current PiSound source builds. Desktop CI is experimental; no parity claim or stable release yet.
+
 ## TON3K Base — PiSound (reference)
 
 A dedicated guitar rig for Raspberry Pi 5 and Blokas PiSound. Browser control, physical button gestures, optional hotspot, four presets and offline audio processing. Current PiSound source includes Practice Mode, smart NAM/IR library and offline backup. [Validation and rollback](docs/PROJECT_STATE.md). Published DEBs are older snapshots.
@@ -34,7 +49,7 @@ Second development priority: a desktop application for Windows x64, macOS Univer
 
 Development is paused while Base and Standalone converge. Existing plugin work is retained.
 
-The TON3K experience inside a DAW. VST3 for Windows, macOS and Linux; AU for macOS; LV2 for Linux. Native 0.1 was tested in Cubase on Apple Silicon; 0.2 is a development preview with successful CI builds, not yet host-validated.
+The TON3K experience inside a DAW. VST3 for Windows, macOS and Linux; AU for macOS; LV2 for Linux. Native 0.1 was tested in Cubase on Apple Silicon; 0.3.1 has successful CI builds, not yet host-validated.
 
 [Plugin guide](vst3/README.md) · [Native downloads](#native-plugins)
 
@@ -58,7 +73,7 @@ The current published packages are experimental. Install only one variant; read 
 
 [Release notes and SHA256 sums](https://github.com/tinker-net/RPiT3K/releases/tag/deb-preview-54)
 
-### Native plugins
+### Native plugins — historical (paused)
 
 | System | Formats | Preview 0.2 CI artifact |
 | --- | --- | --- |
