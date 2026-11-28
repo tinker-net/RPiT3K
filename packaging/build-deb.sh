@@ -35,7 +35,7 @@ prefix="$root/usr/lib/rpi-ton3k"
 doc="$root/usr/share/doc/$package"
 install -Dm755 "$src/build-rpi/rpit3k" "$prefix/build-rpi/rpit3k"
 install -Dm755 "$src/build-rpi/librpit3k-daisysp.so" "$prefix/build-rpi/librpit3k-daisysp.so"
-for f in server.py tonecloud.py calibration.py capture_info.py ir_info.py web.html; do install -Dm644 "$src/rpi/$f" "$prefix/rpi/$f"; done
+for f in server.py desktop_ipc.py tonecloud.py calibration.py capture_info.py ir_info.py web.html; do install -Dm644 "$src/rpi/$f" "$prefix/rpi/$f"; done
 {
  for f in practice.py data_backup.py; do install -Dm644 "$src/rpi/$f" "$prefix/rpi/$f"; done
  bash "$src/rpi/install-score-reader.sh"
